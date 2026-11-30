@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>대본 프롬프터 (테스트)</title>
+<!-- 홈 화면에 추가하면 주소창 없이 전체화면으로 실행 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="프롬프터">
+<meta name="theme-color" content="#000000">
+<!-- 모든 기기가 같은 글꼴을 써야 줄바꿈이 같아진다 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--fg:#fff;--panel:#1c1c1e;--panel2:#2c2c2e;--line:#3a3a3c;--accent:#3b82f6;--muted:#8e8e93;--ok:#22c55e;--warn:#f59e0b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif}
+body{overflow:hidden}
+button,textarea,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:0;border-radius:10px;padding:10px 14px;font-size:15px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.7}
+button.on{background:var(--accent)}
+button.primary{background:var(--accent);font-weight:600}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:14px}
+
+/* 시작 / 접속 화면 */
+.center{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.center h1{margin:0 0 8px;font-size:26px}
+.center .big{width:min(360px,100%);min-height:64px;font-size:18px}
+#codeInput{width:min(360px,100%);font-size:32px;letter-spacing:8px;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:#111}
+
+/* 프롬프터 무대: 컨테이너 단위(cqw/cqh)라 화면 크기가 달라도 줄바꿈과 위치가 같다 */
+.stage{position:relative;overflow:hidden;background:#000;container-type:size;--font:6}
+.stage .flip{position:absolute;inset:0;transition:transform .25s}
+.stage .mover{position:absolute;left:0;right:0;top:0;will-change:transform}
+.stage .content{padding:0 6cqw;font-family:"Noto Sans KR",system-ui,sans-serif;font-size:calc(var(--font) * 1cqw);line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;text-align:center}
+#mainStage .ln{cursor:pointer;border-radius:6px}
+#mainStage .ln:hover{background:rgba(59,130,246,.18)}
+.stage .readline{position:absolute;left:0;right:0;top:50%;height:0;border-top:1px dashed rgba(255,255,255,.18);pointer-events:none}
+
+/* 메인(컨트롤) */
+#main{height:100%;display:grid;grid-template-columns:380px 1fr;grid-template-rows:100%}
+#side{overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);background:#0b0b0c}
+.card{background:var(--panel);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:15px;font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1}
+#script{width:100%;min-height:180px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:#111;padding:10px;font-size:15px;line-height:1.6}
+input[type=range]{flex:1;accent-color:var(--accent);height:32px}
+.val{min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
+#roomCode{font-size:30px;font-weight:700;letter-spacing:6px}
+#qr{background:#fff;border-radius:10px;padding:6px;width:150px;height:150px;display:flex;align-items:center;justify-content:center}
+#qr svg{width:100%;height:100%}
+.viewer-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px;border-radius:10px;background:var(--panel2)}
+.viewer-row .name{flex:1;min-width:90px;text-align:left;background:none;padding:6px 4px;min-height:auto}
+.viewer-row button{padding:8px 10px;min-height:38px;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+#stageWrap{position:relative;display:flex;flex-direction:column;min-width:0}
+#mainStage{flex:1}
+#mainBar{position:absolute;top:10px;right:10px;display:flex;gap:8px}
+#mainStatus{position:absolute;top:10px;left:10px;font-size:13px;color:var(--muted);background:rgba(0,0,0,.6);padding:6px 10px;border-radius:8px}
+@media (max-width:860px){
+  #main{grid-template-columns:1fr;grid-template-rows:auto 45vh;overflow-y:auto}
+  body{overflow:auto}
+  #side{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  #stageWrap{position:sticky;bottom:0;height:45vh}
+}
+
+/* 보는 화면(뷰어) */
+#viewer{position:fixed;inset:0}
+#viewStage{position:absolute;inset:0}
+#vStatus{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;font-size:13px;background:rgba(30,30,30,.8);padding:6px 10px;border-radius:8px;transition:opacity .4s;pointer-events:none}
+#vStatus.faded{opacity:0}
+#vFsBtn{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;z-index:5;background:rgba(40,40,44,.88);font-size:15px}
+#vHint{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(59,130,246,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;pointer-events:none;white-space:nowrap}
+#vBar{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(20,20,22,.9);padding:8px;border-radius:14px}
+</style>
+</head>
+<body>
+
+<!-- 시작 -->
+<section id="home" class="center hidden">
+  <h1>대본 프롬프터</h1>
+  <p class="muted">메인에서 대본과 재생을 조종하고, 보는 화면은 같은 위치로 따라갑니다.</p>
+  <button class="big primary" id="goMain">메인 (컨트롤)</button>
+  <button class="big" id="goJoin">보는 화면으로 접속</button>
+</section>
+
+<!-- 코드 입력 -->
+<section id="join" class="center hidden">
+  <h1>보는 화면 접속</h1>
+  <p class="muted">메인 화면에 표시된 6자리 코드를 입력하세요.</p>
+  <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+  <button class="big primary" id="joinBtn">접속</button>
+  <button class="big" id="joinBack">처음으로</button>
+</section>
+
+<!-- 메인 -->
+<section id="main" class="hidden">
+  <aside id="side">
+    <div class="card">
+      <h2>대본</h2>
+      <textarea id="script" placeholder="여기에 대본을 붙여넣거나 입력하세요."></textarea>
+    </div>
+    <div class="card">
+      <h2>재생</h2>
+      <div class="row">
+        <button id="playBtn" class="primary grow">재생</button>
+        <button id="topBtn">처음으로</button>
+      </div>
+      <div class="row"><span class="muted">속도</span><button id="slower" class="grow">◀ 느리게</button><span id="speedVal" class="val" style="min-width:64px;font-size:18px;font-weight:600">9 / 30</span><button id="faster" class="grow">빠르게 ▶</button></div>
+      <div class="row"><span class="muted">글자</span><button id="smaller">A-</button><input id="font" type="range" min="2" max="16" step="0.5" value="6"><button id="bigger">A+</button><span id="fontVal" class="val">6</span></div>
+      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · ↑ ↓ 대본 한 줄씩 이동 · 미리보기에서 휠로 위치 이동 · 미리보기 문장 클릭 → 대본 입력칸 그 줄로 이동</p>
+    </div>
+    <div class="card">
+      <h2>보는 화면 연결</h2>
+      <div class="row" style="align-items:flex-start">
+        <div id="qr"></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span class="muted">접속 코드</span>
+          <span id="roomCode">------</span>
+          <button id="newCode">새 코드</button>
+        </div>
+      </div>
+      <p class="muted" style="margin:0">태블릿에서 QR을 찍거나, 앱에서 코드를 입력하세요.</p>
+      <div id="viewerList"></div>
+    </div>
+  </aside>
+  <div id="stageWrap">
+    <div id="mainStage" class="stage"><div class="flip"><div class="mover"><div class="content"></div></div></div><div class="readline"></div></div>
+    <div id="mainStatus">서버 연결 중…</div>
+    <div id="mainBar"><button id="fsBtn">전체화면</button></div>
+  </div>
+</section>
+
+<!-- 보는 화면 -->
+<section id="viewer" class="hidden">
+  <div id="viewStage" class="stage"><div class="flip"><div class="mover"><div class="content">메인 화면에 연결하는 중…</div></div></div><div class="readline"></div></div>
+  <div id="vStatus">연결 중…</div>
+  <div id="vHint" class="hidden">화면을 터치하면 전체화면</div>
+  <button id="vFsBtn" class="hidden">⛶ 전체화면</button>
+  <div id="vBar" class="hidden">
+    <button id="vFs">전체화면</button>
+    <button id="vLeave">나가기</button>
+  </div>
+</section>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const PREFIX = "tp-sh-test-";   // 테스트 페이지: 실제 페이지와 연결 코드가 겹치지 않게 분리
+  // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
+  const VERSION = "101";
+  const params = new URLSearchParams(location.search);
+
+  // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
+  function freshUrl() {
+    const p = new URLSearchParams(location.search);
+    p.set("cb", Date.now());
+    return location.pathname + "?" + p.toString();
+  }
+  (async function ensureLatest() {
+    try {
+      const html = await fetch(location.pathname + "?vcheck=" + Date.now(), { cache: "no-store" }).then((r) => r.text());
+      const m = html.match(/const VERSION = "(\d+)"/);
+      // 방금(1분 이내) 새로고침한 경우에는 반복 새로고침하지 않음
+      const cb = Number(params.get("cb") || 0);
+      if (m && m[1] !== VERSION && Date.now() - cb > 60000) location.replace(freshUrl());
+    } catch (e) {}
+  })();
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  function show(id) {
+    for (const s of ["home", "join", "main", "viewer"]) $(s).classList.toggle("hidden", s !== id);
+  }
+  // 전체화면 (표준 + 사파리 webkit 방식)
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  function enterFullscreen(el) {
+    el = el || document.documentElement;
+    try {
+      if (el.requestFullscreen) return el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch (e) {}
+  }
+  function exitFullscreen() {
+    try {
+      if (document.exitFullscreen) return document.exitFullscreen().catch(() => {});
+      if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch (e) {}
+  }
+  function toggleFullscreen(el) { if (fsElement()) exitFullscreen(); else enterFullscreen(el); }
+  // 홈 화면 앱으로 실행 중이면 이미 전체화면
+  const standalone = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone === true;
+
+  function newCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  // ---------- 프롬프터 렌더러 ----------
+  // 위치는 "몇 번째 줄(i)의 어디쯤(f: 0~1)"으로 표현한다.
+  // 기기마다 글꼴·줄바꿈이 조금 달라도 같은 문장을 가리키게 하기 위함.
+  function makePrompter(stage) {
+    const flip = stage.querySelector(".flip");
+    const mover = stage.querySelector(".mover");
+    const content = stage.querySelector(".content");
+    let lines = [];
+    function setText(t) {
+      content.textContent = "";
+      lines = String(t).split("\n").map((line, i) => {
+        const d = document.createElement("div");
+        d.className = "ln"; d.dataset.i = i;
+        d.textContent = line || " ";   // 빈 줄도 한 줄 높이 유지
+        content.appendChild(d);
+        return d;
+      });
+    }
+    function pxToAnchor(px) {
+      if (!lines.length) return { i: 0, f: 0 };
+      let lo = 0, hi = lines.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (lines[mid].offsetTop <= px) lo = mid; else hi = mid - 1;
+      }
+      const el = lines[lo], h = el.offsetHeight || 1;
+      return { i: lo, f: clamp((px - el.offsetTop) / h, 0, 1) };
+    }
+    function anchorToPx(a) {
+      if (!lines.length) return 0;
+      const el = lines[clamp(a.i | 0, 0, lines.length - 1)];
+      return el.offsetTop + clamp(a.f || 0, 0, 1) * el.offsetHeight;
+    }
+    return {
+      setText, pxToAnchor, anchorToPx,
+      setFont(v) { stage.style.setProperty("--font", v); },
+      setFlip(h, v) { flip.style.transform = `scale(${h ? -1 : 1}, ${v ? -1 : 1})`; },
+      render(px) { mover.style.transform = `translateY(${stage.clientHeight * 0.5 - px}px)`; },
+      width() { return stage.clientWidth; },
+      contentH() { return content.offsetHeight; },
+      // 속도 단계 → 이 화면 기준 초당 픽셀 (화면 폭에 비례하므로 모든 화면이 같은 비율로 움직임)
+      pxPerSec(speed) { return speed * (0.01 / 3) * stage.clientWidth; },
+      lineH(font) { return (font / 100) * stage.clientWidth * 1.5; },
+      lineHeightAt(i) { const el = lines[clamp(i | 0, 0, lines.length - 1)]; return el ? el.offsetHeight : 0; },
+    };
+  }
+
+  // ---------- 메인(컨트롤) ----------
+  function startMain() {
+    show("main");
+    const P = makePrompter($("mainStage"));
+    const S = { text: "", font: 6, speed: 9, playing: false, anchor: { i: 0, f: 0 }, t: performance.now(), jump: 0 };
+    const viewers = new Map(); // peerId -> {conn, deviceId, name, h, v}
+    let prefs = {};
+    try { prefs = JSON.parse(store.get("tp-viewer-prefs") || "{}") || {}; } catch (e) { prefs = {}; }
+    const savePrefs = () => store.set("tp-viewer-prefs", JSON.stringify(prefs));
+
+    // 속도: 0~30단계. 1단계당 초당 화면 폭의 1/300만큼 이동.
+    const SPEED_MAX = 30;
+
+    // 진행은 실제 시간 기준: 메인 창이 뒤로 가서 화면 갱신이 멈춰도 위치는 계속 흐른다.
+    function advance() {
+      const now = performance.now();
+      if (S.playing) {
+        const px = P.anchorToPx(S.anchor) + P.pxPerSec(S.speed) * (now - S.t) / 1000;
+        if (px >= P.contentH()) {
+          S.anchor = P.pxToAnchor(P.contentH()); S.t = now;
+          S.playing = false; playUI(); broadcast(false);
+          return;
+        }
+        S.anchor = P.pxToAnchor(px);
+      }
+      S.t = now;
+    }
+    function curPx() { advance(); return P.anchorToPx(S.anchor); }
+    // 직접 위치를 옮기면(↑↓, 휠, 처음으로) jump 번호를 올려 보는 화면도 즉시 같은 위치로 점프하게 한다.
+    function moveTo(px) { advance(); S.anchor = P.pxToAnchor(clamp(px, 0, P.contentH())); S.t = performance.now(); S.jump++; broadcast(false); }
+
+    // lps: 지금 줄(문단)을 초당 몇 개 지나가는지. 보는 화면은 이 값으로 위치를 예측한다.
+    const lps = () => (S.playing ? P.pxPerSec(S.speed) / Math.max(1, P.lineHeightAt(S.anchor.i)) : 0);
+    const snapshot = (withText) => ({ type: "state", ver: VERSION, text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f, lps: lps(), jump: S.jump });
+    function broadcast(withText) {
+      const m = snapshot(withText);
+      for (const v of viewers.values()) if (v.conn.open) v.conn.send(m);
+    }
+    setInterval(() => { advance(); broadcast(false); }, 100);
+
+    function playUI() {
+      $("playBtn").textContent = S.playing ? "일시정지" : "재생";
+      $("playBtn").classList.toggle("on", S.playing);
+    }
+    function setPlaying(p) {
+      advance();
+      S.playing = p;
+      playUI();
+      broadcast(false);
+    }
+    function setFont(v) {
+      advance();
+      S.font = clamp(Math.round(v * 2) / 2, 2, 16);
+      $("font").value = S.font; $("fontVal").textContent = S.font;
+      P.setFont(S.font); broadcast(false);
+    }
+    function setSpeed(v) {
+      advance();
+      S.speed = clamp(Math.round(Number(v)), 0, SPEED_MAX);
+      $("speedVal").textContent = S.speed + " / " + SPEED_MAX;
+      broadcast(false);
+    }
+
+    function loop() {
+      P.render(curPx());
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // 대본 입력
+    let textTimer = null;
+    $("script").addEventListener("input", () => {
+      advance();
+      S.text = $("script").value;
+      P.setText(S.text);
+      clearTimeout(textTimer);
+      textTimer = setTimeout(() => broadcast(true), 250);
+    });
+
+    // 미리보기에서 문장을 클릭하면 대본 입력칸의 그 줄로 이동(그 줄 선택)
+    $("mainStage").addEventListener("click", (e) => {
+      let node = null, off = 0;
+      if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+        if (r) { node = r.startContainer; off = r.startOffset; }
+      } else if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+        if (p) { node = p.offsetNode; off = p.offset; }
+      }
+      const ln = (node && (node.nodeType === 3 ? node.parentElement : node))?.closest?.(".ln") || e.target.closest(".ln");
+      if (!ln) return;
+      const i = Number(ln.dataset.i);
+      const src = S.text.split("\n");
+      let start = 0;
+      for (let k = 0; k < i; k++) start += src[k].length + 1;
+      const end = start + (src[i] || "").length;
+      const ta = $("script");
+      // 해당 줄이 입력칸 가운데쯤 오도록 스크롤 위치 계산
+      const full = ta.value;
+      ta.value = full.slice(0, start);
+      const h = ta.scrollHeight;
+      ta.value = full;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(start, end);
+      ta.scrollTop = Math.max(0, h - ta.clientHeight / 2);
+      if (window.innerWidth <= 860) ta.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+    $("playBtn").onclick = () => setPlaying(!S.playing);
+    $("topBtn").onclick = () => moveTo(0);
+    $("slower").onclick = () => setSpeed(S.speed - 1);
+    $("faster").onclick = () => setSpeed(S.speed + 1);
+    $("font").oninput = () => setFont(Number($("font").value));
+    $("smaller").onclick = () => setFont(S.font - 0.5);
+    $("bigger").onclick = () => setFont(S.font + 0.5);
+    $("fsBtn").onclick = () => toggleFullscreen($("stageWrap"));
+    $("mainStage").addEventListener("wheel", (e) => {
+      e.preventDefault();
+      moveTo(curPx() + e.deltaY);
+    }, { passive: false });
+    document.addEventListener("keydown", (e) => {
+      if (e.target === $("script")) return;
+      if (e.code === "Space") { e.preventDefault(); setPlaying(!S.playing); }
+      else if (e.code === "ArrowRight") { e.preventDefault(); setSpeed(S.speed + 1); }
+      else if (e.code === "ArrowLeft") { e.preventDefault(); setSpeed(S.speed - 1); }
+      else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+        // ↑ 앞부분으로, ↓ 뒷부분으로 한 줄씩 이동 (꾹 누르면 계속 이동)
+        e.preventDefault();
+        moveTo(curPx() + (e.code === "ArrowDown" ? 1 : -1) * P.lineH(S.font));
+      }
+    });
+
+    // 보는 화면 목록 (기기별 반전은 그 기기에만 적용)
+    function sendFlip(v) { if (v.conn.open) v.conn.send({ type: "flip", h: v.h, v: v.v, name: v.name }); }
+    function renderViewers() {
+      const list = $("viewerList");
+      list.innerHTML = "";
+      if (!viewers.size) { list.innerHTML = '<p class="muted" style="margin:0">아직 접속한 화면이 없습니다.</p>'; return; }
+      for (const v of viewers.values()) {
+        const row = document.createElement("div");
+        row.className = "viewer-row";
+        const dot = document.createElement("span"); dot.className = "dot";
+        const name = document.createElement("button"); name.className = "name"; name.textContent = v.name; name.title = "이름 바꾸기";
+        name.onclick = () => {
+          const n = prompt("화면 이름", v.name);
+          if (n && n.trim()) { v.name = n.trim(); if (v.deviceId) { prefs[v.deviceId] = { ...(prefs[v.deviceId] || {}), name: v.name }; savePrefs(); } sendFlip(v); renderViewers(); }
+        };
+        const bh = document.createElement("button"); bh.textContent = "좌우 반전"; bh.classList.toggle("on", v.h);
+        const bv = document.createElement("button"); bv.textContent = "상하 반전"; bv.classList.toggle("on", v.v);
+        const toggle = (key) => {
+          v[key] = !v[key];
+          if (v.deviceId) { prefs[v.deviceId] = { ...(prefs[v.deviceId] || {}), name: v.name, h: v.h, v: v.v }; savePrefs(); }
+          sendFlip(v); renderViewers();
+        };
+        bh.onclick = () => toggle("h");
+        bv.onclick = () => toggle("v");
+        row.append(dot, name, bh, bv);
+        list.appendChild(row);
+      }
+    }
+    renderViewers();
+
+    function onConnection(conn) {
+      const v = { conn, deviceId: null, name: "화면 " + (viewers.size + 1), h: false, v: false };
+      conn.on("open", () => {
+        viewers.set(conn.peer, v);
+        conn.send(snapshot(true));
+        renderViewers(); updateStatus();
+      });
+      conn.on("data", (d) => {
+        if (d && d.type === "hello") {
+          // 예전 버전 화면이면 새로고침시킨다 (예전 버전은 ver를 보내지 않음)
+          if (d.ver !== VERSION) { try { conn.send({ type: "reload" }); } catch (e) {} }
+          v.deviceId = String(d.deviceId || "");
+          const p = prefs[v.deviceId];
+          if (p) { v.name = p.name || v.name; v.h = !!p.h; v.v = !!p.v; }
+          else if (d.name) { v.name = d.name + " " + viewers.size; }
+          // 같은 기기가 다시 접속하면 이전 연결 정리
+          for (const [id, o] of viewers) if (o !== v && o.deviceId === v.deviceId) { try { o.conn.close(); } catch (e) {} viewers.delete(id); }
+          sendFlip(v); conn.send(snapshot(true)); renderViewers(); updateStatus();
+        }
+      });
+      const drop = () => { viewers.delete(conn.peer); renderViewers(); updateStatus(); };
+      conn.on("close", drop);
+      conn.on("error", drop);
+    }
+
+    // PeerJS (계정 없이 브라우저끼리 직접 연결)
+    // ?mode=main&room=123456 이면 그 코드를 고정으로 사용 (태블릿용 고정 QR과 짝)
+    const fixedRoom = (params.get("room") || "").replace(/\D/g, "");
+    const isFixed = fixedRoom.length === 6;
+    let code = isFixed ? fixedRoom : (store.get("tp-room-code") || newCode());
+    if (isFixed) $("newCode").classList.add("hidden");
+    let peer = null, idTries = 0, online = false;
+    function updateStatus() {
+      $("mainStatus").textContent = (online ? `연결된 화면 ${viewers.size}대` : "서버 연결 중…") + ` · 테스트 v${VERSION}`;
+    }
+    function showCode() {
+      $("roomCode").textContent = code;
+      const url = location.origin + location.pathname + "?room=" + code;
+      try {
+        const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+        $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      } catch (e) { $("qr").textContent = url; }
+    }
+    function startPeer() {
+      if (typeof Peer === "undefined") { $("mainStatus").textContent = "인터넷 연결을 확인하세요 (동기화 모듈을 불러오지 못함)"; return; }
+      online = false; updateStatus();
+      peer = new Peer(PREFIX + code);
+      peer.on("open", () => { online = true; idTries = 0; store.set("tp-room-code", code); showCode(); updateStatus(); });
+      peer.on("connection", onConnection);
+      peer.on("disconnected", () => { online = false; updateStatus(); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 2000); });
+      peer.on("error", (e) => {
+        if (e.type === "unavailable-id") {
+          // 새로고침 직후엔 이전 연결이 잠시 남아 있으므로 같은 코드로 몇 번 재시도
+          peer.destroy();
+          if (isFixed) {
+            $("mainStatus").textContent = "코드 " + code + " 사용 중 (다른 창에서 메인이 열려 있으면 닫으세요) · 재시도 중…";
+          } else if (++idTries >= 4) { code = newCode(); idTries = 0; }
+          setTimeout(startPeer, 2500);
+        } else if (e.type !== "peer-unavailable") {
+          $("mainStatus").textContent = "연결 오류 (" + e.type + "), 재시도 중…";
+        }
+      });
+    }
+    $("newCode").onclick = () => {
+      for (const v of viewers.values()) { try { v.conn.close(); } catch (e) {} }
+      viewers.clear(); renderViewers();
+      if (peer) peer.destroy();
+      code = newCode(); idTries = 0; startPeer();
+    };
+    $("roomCode").textContent = code;
+    startPeer();
+
+    setFont(6); setSpeed(9);
+    P.setText(""); P.setFlip(false, false);
+  }
+
+  // ---------- 보는 화면(뷰어) ----------
+  function startViewer(room) {
+    store.set("tp-last-room", room);
+    show("viewer");
+    const P = makePrompter($("viewStage"));
+    let deviceId = store.get("tp-device-id");
+    if (!deviceId) { deviceId = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set("tp-device-id", deviceId); }
+    const ua = navigator.userAgent;
+    const devName = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "태블릿" : /Mobile|Android|iPhone/i.test(ua) ? "휴대폰" : "PC";
+
+    let st = { i: 0, f: 0, speed: 0, font: 6, playing: false, recv: performance.now() };
+    let disp = 0, hasState = false, lastTs = null, lastJump = null, snapNext = false, prevTarget = null, prevSt = null;
+    let peer = null, conn = null, retryTimer = null, fadeTimer = null;
+
+    function status(msg, fade) {
+      const el = $("vStatus");
+      el.textContent = msg; el.classList.remove("faded");
+      clearTimeout(fadeTimer);
+      if (fade) fadeTimer = setTimeout(() => el.classList.add("faded"), 3000);
+    }
+    let wakeLock = null;
+    async function wake() {
+      try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+    }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
+
+    function onData(m) {
+      if (!m) return;
+      if (m.type === "reload") { location.replace(freshUrl()); return; }
+      if (m.type === "state") {
+        if (m.ver !== VERSION) {
+          // 메인이 더 새 버전이면 이 화면을 새로고침, 메인이 예전 버전이면 안내
+          if (Number(m.ver) > Number(VERSION)) { location.replace(freshUrl()); return; }
+          status("메인 화면이 예전 버전입니다. 노트북에서 Ctrl+F5로 새로고침하세요.");
+        }
+        if (typeof m.text === "string") P.setText(m.text || "(메인에서 대본을 입력하세요)");
+        P.setFont(m.font);
+        // 글자 크기·대본·재생 상태가 바뀌거나 메인에서 직접 이동하면 다음 프레임에 즉시 맞춘다
+        if (m.jump !== lastJump || m.font !== st.font || typeof m.text === "string" || m.playing !== st.playing) snapNext = true;
+        lastJump = m.jump;
+        st = { i: m.i, f: m.f, lps: m.lps, speed: m.speed, font: m.font, playing: m.playing, recv: performance.now() };
+        if (!hasState) { disp = P.anchorToPx(st); hasState = true; }
+      } else if (m.type === "flip") {
+        P.setFlip(m.h, m.v);
+        status((m.name || "연결됨") + (m.h ? " · 좌우 반전" : "") + (m.v ? " · 상하 반전" : ""), true);
+      }
+    }
+    function loop(ts) {
+      const dt = lastTs === null ? 0 : (ts - lastTs) / 1000;
+      lastTs = ts;
+      if (hasState) {
+        // 메인이 보낸 "몇 번째 줄의 어디쯤"을 이 화면의 픽셀 위치로 바꾸고, 받은 뒤 흐른 시간만큼 앞으로 예측
+        // [테스트] 이 화면 기준 속도로 따로 움직이지 않고, 메인이 알려준 "줄 단위 진행 속도(lps)"로 예측한다.
+        // 문단 줄바꿈이 메인과 달라도 같은 문장을 같은 타이밍에 지나가므로 앞서 나갔다 끌려오는 톱니 현상이 없다.
+        const a = st.i + st.f + (st.playing ? (st.lps || 0) * (performance.now() - st.recv) / 1000 : 0);
+        const ai = Math.floor(a);
+        const target = P.anchorToPx({ i: ai, f: a - ai });
+        const prevDisp = disp;
+        if (snapNext || Math.abs(target - disp) > P.lineH(st.font) * 2) { disp = target; snapNext = false; }  // 직접 이동·큰 차이는 즉시
+        else {
+          if (prevSt === st && prevTarget !== null) disp += target - prevTarget;  // 예측된 움직임을 그대로 따라감
+          disp += (target - disp) * Math.min(1, dt * 6);                         // 새 위치를 받을 때 생기는 작은 차이는 부드럽게 흡수
+          if (st.playing && disp < prevDisp) disp = prevDisp;                     // 재생 중에는 절대 뒤로 가지 않음
+        }
+        prevTarget = target; prevSt = st;
+        disp = clamp(disp, 0, P.contentH());
+      }
+      P.render(disp);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    function retry() {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        try {
+          if (peer.destroyed) return;
+          if (peer.disconnected) peer.reconnect();
+          else dial();
+        } catch (e) {}
+      }, 3000);
+    }
+    function dial() {
+      if (conn && conn.open) return;
+      conn = peer.connect(PREFIX + room, { reliable: true });
+      conn.on("open", () => {
+        status("연결됨 · v" + VERSION, true);
+        conn.send({ type: "hello", ver: VERSION, deviceId, name: devName });
+        wake();
+      });
+      conn.on("data", onData);
+      conn.on("close", () => { status("연결 끊김 · 재접속 중…"); retry(); });
+      conn.on("error", () => { status("연결 오류 · 재접속 중…"); retry(); });
+    }
+    if (typeof Peer === "undefined") { status("인터넷 연결을 확인하세요"); return; }
+    peer = new Peer();
+    peer.on("open", () => { status("메인 화면(" + room + ")에 연결 중…"); dial(); });
+    peer.on("disconnected", () => { status("서버 재연결 중…"); retry(); });
+    peer.on("error", (e) => {
+      if (e.type === "peer-unavailable") status("메인 화면(" + room + ")을 찾을 수 없습니다. 메인이 켜져 있는지, 코드가 맞는지 확인하세요. 재시도 중…");
+      else status("연결 오류 (" + e.type + ") · 재시도 중…");
+      retry();
+    });
+
+    // 전체화면이 아니면 안내 표시, 첫 터치에 바로 전체화면
+    const updateHint = () => {
+      const hide = !!fsElement() || standalone() || !fsSupported();
+      $("vHint").classList.toggle("hidden", hide);
+      $("vFsBtn").classList.toggle("hidden", hide);
+      $("vFs").textContent = fsElement() ? "전체화면 해제" : "전체화면";
+    };
+    $("vFsBtn").onclick = () => enterFullscreen();
+    document.addEventListener("fullscreenchange", updateHint);
+    document.addEventListener("webkitfullscreenchange", updateHint);
+    updateHint();
+
+    // 화면 탭: (전체화면이 아니면) 전체화면, 이미 전체화면이면 나가기 버튼 표시
+    let barTimer = null;
+    $("viewStage").addEventListener("click", () => {
+      if (!fsElement() && !standalone() && fsSupported()) { enterFullscreen(); return; }
+      const bar = $("vBar");
+      bar.classList.toggle("hidden");
+      clearTimeout(barTimer);
+      if (!bar.classList.contains("hidden")) barTimer = setTimeout(() => bar.classList.add("hidden"), 4000);
+    });
+    $("vFs").onclick = () => toggleFullscreen();
+    $("vLeave").onclick = () => {
+      try { peer.destroy(); } catch (e) {}
+      location.href = location.pathname + "?mode=viewer";
+    };
+  }
+
+  // ---------- 시작 / 접속 ----------
+  function showJoin() {
+    show("join");
+    const last = store.get("tp-last-room");
+    if (last) $("codeInput").value = last;
+    $("codeInput").focus();
+  }
+  $("goMain").onclick = startMain;
+  $("goJoin").onclick = showJoin;
+  $("joinBack").onclick = () => show("home");
+  const tryJoin = () => {
+    const c = $("codeInput").value.replace(/\D/g, "");
+    if (c.length === 6) startViewer(c);
+    else $("codeInput").focus();
+  };
+  $("joinBtn").onclick = tryJoin;
+  $("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryJoin(); });
+
+  const room = (params.get("room") || "").replace(/\D/g, "");
+  if (params.get("mode") === "main") startMain();
+  else if (room.length === 6) startViewer(room);
+  else if (params.get("mode") === "viewer") {
+    // 홈 화면 아이콘으로 열었으면 마지막 코드로 바로 접속
+    const last = (store.get("tp-last-room") || "").replace(/\D/g, "");
+    if (standalone() && last.length === 6) startViewer(last); else showJoin();
+  }
+  else show("home");
+})();
+</script>
+</body>
+</html>
