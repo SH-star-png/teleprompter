@@ -146,7 +146,25 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   "use strict";
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tp-sh-";
+  // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
+  const VERSION = "8";
   const params = new URLSearchParams(location.search);
+
+  // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
+  function freshUrl() {
+    const p = new URLSearchParams(location.search);
+    p.set("cb", Date.now());
+    return location.pathname + "?" + p.toString();
+  }
+  (async function ensureLatest() {
+    try {
+      const html = await fetch(location.pathname + "?vcheck=" + Date.now(), { cache: "no-store" }).then((r) => r.text());
+      const m = html.match(/const VERSION = "(\d+)"/);
+      // 방금(1분 이내) 새로고침한 경우에는 반복 새로고침하지 않음
+      const cb = Number(params.get("cb") || 0);
+      if (m && m[1] !== VERSION && Date.now() - cb > 60000) location.replace(freshUrl());
+    } catch (e) {}
+  })();
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -234,7 +252,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     // 직접 위치를 옮기면(↑↓, 휠, 처음으로) jump 번호를 올려 보는 화면도 즉시 같은 위치로 점프하게 한다.
     function moveTo(px) { advance(); S.anchor = P.pxToAnchor(clamp(px, 0, P.contentH())); S.t = performance.now(); S.jump++; broadcast(false); }
 
-    const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f, jump: S.jump });
+    const snapshot = (withText) => ({ type: "state", ver: VERSION, text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f, jump: S.jump });
     function broadcast(withText) {
       const m = snapshot(withText);
       for (const v of viewers.values()) if (v.conn.open) v.conn.send(m);
@@ -375,6 +393,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       });
       conn.on("data", (d) => {
         if (d && d.type === "hello") {
+          // 예전 버전 화면이면 새로고침시킨다 (예전 버전은 ver를 보내지 않음)
+          if (d.ver !== VERSION) { try { conn.send({ type: "reload" }); } catch (e) {} }
           v.deviceId = String(d.deviceId || "");
           const p = prefs[v.deviceId];
           if (p) { v.name = p.name || v.name; v.h = !!p.h; v.v = !!p.v; }
@@ -397,7 +417,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     if (isFixed) $("newCode").classList.add("hidden");
     let peer = null, idTries = 0, online = false;
     function updateStatus() {
-      $("mainStatus").textContent = online ? `연결된 화면 ${viewers.size}대` : "서버 연결 중…";
+      $("mainStatus").textContent = (online ? `연결된 화면 ${viewers.size}대` : "서버 연결 중…") + ` · v${VERSION}`;
     }
     function showCode() {
       $("roomCode").textContent = code;
@@ -468,7 +488,13 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 
     function onData(m) {
       if (!m) return;
+      if (m.type === "reload") { location.replace(freshUrl()); return; }
       if (m.type === "state") {
+        if (m.ver !== VERSION) {
+          // 메인이 더 새 버전이면 이 화면을 새로고침, 메인이 예전 버전이면 안내
+          if (Number(m.ver) > Number(VERSION)) { location.replace(freshUrl()); return; }
+          status("메인 화면이 예전 버전입니다. 노트북에서 Ctrl+F5로 새로고침하세요.");
+        }
         if (typeof m.text === "string") P.setText(m.text || "(메인에서 대본을 입력하세요)");
         P.setFont(m.font);
         // 글자 크기·대본·재생 상태가 바뀌거나 메인에서 직접 이동하면 다음 프레임에 즉시 맞춘다
@@ -513,8 +539,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (conn && conn.open) return;
       conn = peer.connect(PREFIX + room, { reliable: true });
       conn.on("open", () => {
-        status("연결됨", true);
-        conn.send({ type: "hello", deviceId, name: devName });
+        status("연결됨 · v" + VERSION, true);
+        conn.send({ type: "hello", ver: VERSION, deviceId, name: devName });
         wake();
       });
       conn.on("data", onData);
