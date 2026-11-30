@@ -207,7 +207,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function startMain() {
     show("main");
     const P = makePrompter($("mainStage"));
-    const S = { text: "", font: 6, speed: 9, playing: false, anchor: { i: 0, f: 0 }, t: performance.now() };
+    const S = { text: "", font: 6, speed: 9, playing: false, anchor: { i: 0, f: 0 }, t: performance.now(), jump: 0 };
     const viewers = new Map(); // peerId -> {conn, deviceId, name, h, v}
     let prefs = {};
     try { prefs = JSON.parse(store.get("tp-viewer-prefs") || "{}") || {}; } catch (e) { prefs = {}; }
@@ -231,9 +231,10 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       S.t = now;
     }
     function curPx() { advance(); return P.anchorToPx(S.anchor); }
-    function moveTo(px) { advance(); S.anchor = P.pxToAnchor(clamp(px, 0, P.contentH())); S.t = performance.now(); broadcast(false); }
+    // 직접 위치를 옮기면(↑↓, 휠, 처음으로) jump 번호를 올려 보는 화면도 즉시 같은 위치로 점프하게 한다.
+    function moveTo(px) { advance(); S.anchor = P.pxToAnchor(clamp(px, 0, P.contentH())); S.t = performance.now(); S.jump++; broadcast(false); }
 
-    const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f });
+    const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f, jump: S.jump });
     function broadcast(withText) {
       const m = snapshot(withText);
       for (const v of viewers.values()) if (v.conn.open) v.conn.send(m);
@@ -450,7 +451,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     const devName = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "태블릿" : /Mobile|Android|iPhone/i.test(ua) ? "휴대폰" : "PC";
 
     let st = { i: 0, f: 0, speed: 0, font: 6, playing: false, recv: performance.now() };
-    let disp = 0, hasState = false, lastTs = null;
+    let disp = 0, hasState = false, lastTs = null, lastJump = null, snapNext = false;
     let peer = null, conn = null, retryTimer = null, fadeTimer = null;
 
     function status(msg, fade) {
@@ -470,6 +471,9 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (m.type === "state") {
         if (typeof m.text === "string") P.setText(m.text || "(메인에서 대본을 입력하세요)");
         P.setFont(m.font);
+        // 글자 크기·대본·재생 상태가 바뀌거나 메인에서 직접 이동하면 다음 프레임에 즉시 맞춘다
+        if (m.jump !== lastJump || m.font !== st.font || typeof m.text === "string" || m.playing !== st.playing) snapNext = true;
+        lastJump = m.jump;
         st = { i: m.i, f: m.f, speed: m.speed, font: m.font, playing: m.playing, recv: performance.now() };
         if (!hasState) { disp = P.anchorToPx(st); hasState = true; }
       } else if (m.type === "flip") {
@@ -486,8 +490,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
         const target = P.anchorToPx(st) + v * (performance.now() - st.recv) / 1000;
         disp += v * dt;
         const err = target - disp;
-        if (Math.abs(err) > P.lineH(st.font) * 1.5) disp = target;  // 크게 어긋나면 바로 맞춤 (처음으로, 키 이동 등)
-        else disp += err * Math.min(1, dt * 4);                      // 작은 오차는 서서히 보정
+        if (snapNext || Math.abs(err) > P.lineH(st.font) * 0.5) { disp = target; snapNext = false; }  // 직접 이동·반 줄 이상 차이는 즉시 맞춤
+        else disp += err * Math.min(1, dt * 8);                                                       // 아주 작은 오차만 빠르게 보정
         disp = clamp(disp, 0, P.contentH());
       }
       P.render(disp);
