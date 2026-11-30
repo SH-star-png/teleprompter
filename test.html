@@ -158,7 +158,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tp-sh-test-";   // 테스트 페이지: 실제 페이지와 연결 코드가 겹치지 않게 분리
   // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
-  const VERSION = "103";
+  const VERSION = "104";
   const params = new URLSearchParams(location.search);
 
   // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
@@ -224,6 +224,13 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
         return d;
       });
     }
+    // 줄 i가 차지하는 구간 = [이 줄 시작, 다음 줄 시작). 줄 사이에 반올림 틈이 생기지 않게 다음 줄 시작까지를 한 줄로 본다.
+    // (예전엔 offsetHeight를 써서 1px 미만 틈이 생겼고, 느린 속도에서 그 틈에 걸려 위치가 멈췄음)
+    function span(i) {
+      const top = lines[i].offsetTop;
+      const next = i + 1 < lines.length ? lines[i + 1].offsetTop : content.offsetHeight;
+      return { top, h: Math.max(1, next - top) };
+    }
     function pxToAnchor(px) {
       if (!lines.length) return { i: 0, f: 0 };
       let lo = 0, hi = lines.length - 1;
@@ -231,13 +238,13 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
         const mid = (lo + hi + 1) >> 1;
         if (lines[mid].offsetTop <= px) lo = mid; else hi = mid - 1;
       }
-      const el = lines[lo], h = el.offsetHeight || 1;
-      return { i: lo, f: clamp((px - el.offsetTop) / h, 0, 1) };
+      const s = span(lo);
+      return { i: lo, f: clamp((px - s.top) / s.h, 0, 1) };
     }
     function anchorToPx(a) {
       if (!lines.length) return 0;
-      const el = lines[clamp(a.i | 0, 0, lines.length - 1)];
-      return el.offsetTop + clamp(a.f || 0, 0, 1) * el.offsetHeight;
+      const s = span(clamp(a.i | 0, 0, lines.length - 1));
+      return s.top + clamp(a.f || 0, 0, 1) * s.h;
     }
     return {
       setText, pxToAnchor, anchorToPx,
@@ -249,7 +256,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       // 속도 단계 → 이 화면 기준 초당 픽셀 (화면 폭에 비례하므로 모든 화면이 같은 비율로 움직임)
       pxPerSec(speed) { return speed * (0.01 / 3) * stage.clientWidth; },
       lineH(font) { return (font / 100) * stage.clientWidth * 1.5; },
-      lineHeightAt(i) { const el = lines[clamp(i | 0, 0, lines.length - 1)]; return el ? el.offsetHeight : 0; },
+      lineHeightAt(i) { return lines.length ? span(clamp(i | 0, 0, lines.length - 1)).h : 0; },
     };
   }
 
