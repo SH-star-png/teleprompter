@@ -263,7 +263,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tp-sh-test-";
   // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
-  const VERSION = "105";
+  const VERSION = "106";
   const params = new URLSearchParams(location.search);
 
   // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
@@ -290,7 +290,14 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   }
   // ---------- 계정 (Firebase: 이메일·구글 로그인, 대본 저장, 내 메인 자동 연결) ----------
   // Firebase 웹 설정값 (공개되어도 되는 값. 데이터는 보안 규칙으로 본인만 읽고 쓰게 막는다)
-  const FIREBASE_CONFIG = null;
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyA4zUxrYVPkF8yiCzZ8jo9dry6-j-zFvTE",
+    authDomain: "teleprompter-sh.firebaseapp.com",
+    projectId: "teleprompter-sh",
+    storageBucket: "teleprompter-sh.firebasestorage.app",
+    messagingSenderId: "648041191111",
+    appId: "1:648041191111:web:50f2cfff67267c9b6ad0e2",
+  };
   const ACC = (function () {
     let auth = null, db = null, user = null, ready = false;
     const listeners = [];
