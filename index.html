@@ -98,9 +98,9 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
         <button id="playBtn" class="primary grow">재생</button>
         <button id="topBtn">처음으로</button>
       </div>
-      <div class="row"><span class="muted">속도</span><input id="speed" type="range" min="0" max="10" step="0.5" value="3"><span id="speedVal" class="val">3</span></div>
+      <div class="row"><span class="muted">속도</span><button id="slower" class="grow">◀ 느리게</button><span id="speedVal" class="val" style="min-width:64px;font-size:18px;font-weight:600">9 / 30</span><button id="faster" class="grow">빠르게 ▶</button></div>
       <div class="row"><span class="muted">글자</span><button id="smaller">A-</button><input id="font" type="range" min="2" max="16" step="0.5" value="6"><button id="bigger">A+</button><span id="fontVal" class="val">6</span></div>
-      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ↑↓ 속도 · 미리보기에서 휠로 위치 이동</p>
+      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · 미리보기에서 휠로 위치 이동</p>
     </div>
     <div class="card">
       <h2>보는 화면 연결</h2>
@@ -173,14 +173,15 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function startMain() {
     show("main");
     const P = makePrompter($("mainStage"));
-    const S = { text: "", font: 6, speed: 3, playing: false, frac: 0 };
+    const S = { text: "", font: 6, speed: 9, playing: false, frac: 0 };
     const viewers = new Map(); // peerId -> {conn, deviceId, name, h, v}
     let prefs = {};
     try { prefs = JSON.parse(store.get("tp-viewer-prefs") || "{}") || {}; } catch (e) { prefs = {}; }
     const savePrefs = () => store.set("tp-viewer-prefs", JSON.stringify(prefs));
 
-    // 속도: 0~10 → 초당 (speed × 1%) 화면 폭만큼 이동. 비율로 환산해 모든 화면이 같은 속도로 움직인다.
-    const rate = () => { const H = P.contentH(); return H > 0 ? (S.speed * 0.01 * P.width()) / H : 0; };
+    // 속도: 0~30단계 → 1단계당 초당 화면 폭의 1/300만큼 이동. 비율로 환산해 모든 화면이 같은 속도로 움직인다.
+    const SPEED_MAX = 30;
+    const rate = () => { const H = P.contentH(); return H > 0 ? (S.speed * (0.01 / 3) * P.width()) / H : 0; };
     const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, frac: S.frac, rate: S.playing ? rate() : 0 });
     function broadcast(withText) {
       const m = snapshot(withText);
@@ -200,8 +201,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       P.setFont(S.font); broadcast(false);
     }
     function setSpeed(v) {
-      S.speed = clamp(Number(v), 0, 10);
-      $("speed").value = S.speed; $("speedVal").textContent = S.speed;
+      S.speed = clamp(Math.round(Number(v)), 0, SPEED_MAX);
+      $("speedVal").textContent = S.speed + " / " + SPEED_MAX;
       broadcast(false);
     }
 
@@ -227,7 +228,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     });
     $("playBtn").onclick = () => setPlaying(!S.playing);
     $("topBtn").onclick = () => { S.frac = 0; broadcast(false); };
-    $("speed").oninput = () => setSpeed($("speed").value);
+    $("slower").onclick = () => setSpeed(S.speed - 1);
+    $("faster").onclick = () => setSpeed(S.speed + 1);
     $("font").oninput = () => setFont(Number($("font").value));
     $("smaller").onclick = () => setFont(S.font - 0.5);
     $("bigger").onclick = () => setFont(S.font + 0.5);
@@ -244,8 +246,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     document.addEventListener("keydown", (e) => {
       if (e.target === $("script")) return;
       if (e.code === "Space") { e.preventDefault(); setPlaying(!S.playing); }
-      else if (e.code === "ArrowUp") { e.preventDefault(); setSpeed(S.speed + 0.5); }
-      else if (e.code === "ArrowDown") { e.preventDefault(); setSpeed(S.speed - 0.5); }
+      else if (e.code === "ArrowRight") { e.preventDefault(); setSpeed(S.speed + 1); }
+      else if (e.code === "ArrowLeft") { e.preventDefault(); setSpeed(S.speed - 1); }
     });
 
     // 보는 화면 목록 (기기별 반전은 그 기기에만 적용)
@@ -348,7 +350,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     $("roomCode").textContent = code;
     startPeer();
 
-    setFont(6); setSpeed(3);
+    setFont(6); setSpeed(9);
     P.setText(""); P.setFlip(false, false);
   }
 
