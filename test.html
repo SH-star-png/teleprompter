@@ -34,6 +34,49 @@ button.primary{background:var(--accent);font-weight:600}
 .center .big{width:min(360px,100%);min-height:64px;font-size:18px}
 #codeInput{width:min(360px,100%);font-size:32px;letter-spacing:8px;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:#111}
 
+/* 홈 */
+#home{height:100%;overflow-y:auto;background:radial-gradient(1200px 600px at 80% -10%,rgba(59,130,246,.28),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(139,92,246,.18),transparent 60%),#050507}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;max-width:1080px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);box-shadow:0 0 18px rgba(59,130,246,.6)}
+.hero{max-width:1080px;margin:0 auto;padding:7vh 24px 48px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px}
+.eyebrow{margin:0;color:#93c5fd;font-size:14px;letter-spacing:.5px}
+.hero h1{margin:0;font-size:clamp(28px,5vw,52px);line-height:1.25;font-weight:800;letter-spacing:-1px}
+.hero h1 span{background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:16px;margin-top:12px}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:22px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);transition:transform .15s,border-color .15s,background .15s}
+.choice:hover{transform:translateY(-3px);border-color:rgba(96,165,250,.6);background:rgba(59,130,246,.1)}
+.choice.main{background:linear-gradient(135deg,rgba(59,130,246,.35),rgba(139,92,246,.25));border-color:rgba(96,165,250,.5)}
+.choice b{font-size:19px}
+.choice small{color:#a1a1aa;font-size:13px}
+.choice .ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.choice .ic svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round}
+.mine{background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.5);color:#86efac;border-radius:999px;padding:10px 20px}
+.feats{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(920px,100%)}
+.feats li{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:16px;text-align:left;color:#a1a1aa;font-size:13px;line-height:1.5}
+.feats b{display:block;color:#fff;font-size:15px;margin-bottom:4px}
+@media (max-width:640px){.choices,.feats{grid-template-columns:1fr;width:100%}}
+/* 계정 표시 */
+.acct{display:flex;align-items:center;gap:8px;font-size:14px}
+.acct img{width:28px;height:28px;border-radius:50%}
+.acct .who{color:#d4d4d8;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct.small{font-size:12px}.acct.small img{width:20px;height:20px}.acct.small .who{max-width:120px}
+.acct button{min-height:34px;padding:6px 12px;font-size:13px}
+button.link{background:none;padding:4px 0;min-height:auto;color:#93c5fd;font-size:13px}
+/* 로그인 창 */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet{position:relative;width:min(380px,100%);background:#141416;border:1px solid var(--line);border-radius:18px;padding:26px 22px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-size:22px}
+.sheet .x{position:absolute;top:10px;right:10px;background:none;min-height:36px}
+.sheet input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c0c0e;font-size:15px}
+.google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#111;font-weight:600}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.msg{margin:0;min-height:18px;font-size:13px;color:#fca5a5}
+.msg.ok{color:#86efac}
+select{font:inherit;color:inherit;background:#111;border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;min-width:0}
+#scriptTitle{padding:10px;border-radius:10px;border:1px solid var(--line);background:#111;min-width:0}
+
 /* 프롬프터 무대: 컨테이너 단위(cqw/cqh)라 화면 크기가 달라도 줄바꿈과 위치가 같다 */
 .stage{position:relative;overflow:hidden;background:#000;container-type:size;--font:6}
 .stage .flip{position:absolute;inset:0;transition:transform .25s}
@@ -63,6 +106,15 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 #stageWrap{position:relative;display:flex;flex-direction:column;min-width:0}
 #mainStage{flex:1}
 #mainBar{position:absolute;top:10px;right:10px;display:flex;gap:8px}
+/* 오른쪽 전체 보기: 누르면 그 줄로 바로 이동 */
+#miniMap{position:absolute;top:56px;right:10px;bottom:10px;width:170px;overflow-y:auto;background:rgba(17,17,17,.88);border:1px solid var(--line);border-radius:10px;padding:6px 4px;font-size:10px;line-height:1.4;color:#9ca3af;word-break:keep-all;overflow-wrap:anywhere}
+#miniMap:empty{display:none}
+#miniMap .mm{padding:2px 5px;border-radius:4px;cursor:pointer;white-space:pre-wrap}
+#miniMap .mm:hover{background:rgba(59,130,246,.25);color:#fff}
+#miniMap .mm.cur{background:var(--accent,#3b82f6);color:#fff}
+#mainStage{margin-right:190px}
+#stageWrap{background:#0b0b0b}
+@media (max-width:860px){#miniMap{width:110px;font-size:9px}#mainStage{margin-right:130px}}
 #mainStatus{position:absolute;top:10px;left:10px;font-size:13px;color:var(--muted);background:rgba(0,0,0,.6);padding:6px 10px;border-radius:8px}
 @media (max-width:860px){
   #main{grid-template-columns:1fr;grid-template-rows:auto 45vh;overflow-y:auto}
@@ -84,12 +136,51 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 <body>
 
 <!-- 시작 -->
-<section id="home" class="center hidden">
-  <h1>대본 프롬프터</h1>
-  <p class="muted">메인에서 대본과 재생을 조종하고, 보는 화면은 같은 위치로 따라갑니다.</p>
-  <button class="big primary" id="goMain">메인 (컨트롤)</button>
-  <button class="big" id="goJoin">보는 화면으로 접속</button>
+<section id="home" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo"></span>대본 프롬프터</div>
+    <div class="acct"></div>
+  </header>
+  <div class="hero">
+    <p class="eyebrow">노트북으로 조종 · 태블릿이 그대로 따라옴</p>
+    <h1>대본은 화면이 넘겨 줄게요.<br><span>당신은 말하기만 하세요.</span></h1>
+    <div class="choices">
+      <button class="choice main" id="goMain">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+        <b>메인 (컨트롤)</b><small>대본 입력 · 재생 · 속도 · 글자 크기</small>
+      </button>
+      <button class="choice" id="goJoin">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+        <b>보는 화면</b><small>QR을 찍거나 6자리 코드로 접속</small>
+      </button>
+    </div>
+    <button class="mine hidden" data-mine>내 계정의 메인에 바로 연결 →</button>
+    <ul class="feats">
+      <li><b>똑같이 움직임</b>메인과 보는 화면이 같은 문장을 같은 순간에</li>
+      <li><b>기기별 반전</b>프롬프터 거울용 화면만 좌우·상하 반전</li>
+      <li><b>대본 저장</b>로그인하면 어느 기기에서든 불러오기</li>
+    </ul>
+  </div>
 </section>
+
+<!-- 로그인 -->
+<div id="authModal" class="modal hidden">
+  <div class="sheet">
+    <button class="x" id="authClose" aria-label="닫기">✕</button>
+    <h2 id="authTitle">로그인</h2>
+    <p class="muted" style="margin:0">대본 저장 · 내 기기 자동 연결</p>
+    <button id="googleBtn" class="google"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Google로 계속하기</button>
+    <div class="or"><span>또는 이메일</span></div>
+    <input id="authEmail" type="email" placeholder="이메일" autocomplete="email">
+    <input id="authPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
+    <button id="emailBtn" class="primary">로그인</button>
+    <p id="authMsg" class="msg"></p>
+    <div class="row" style="justify-content:space-between">
+      <button class="link" id="authSwitch">계정이 없나요? 회원가입</button>
+      <button class="link" id="resetBtn">비밀번호 찾기</button>
+    </div>
+  </div>
+</div>
 
 <!-- 코드 입력 -->
 <section id="join" class="center hidden">
@@ -97,12 +188,22 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   <p class="muted">메인 화면에 표시된 6자리 코드를 입력하세요.</p>
   <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
   <button class="big primary" id="joinBtn">접속</button>
+  <button class="big mine hidden" data-mine>내 계정의 메인에 바로 연결</button>
   <button class="big" id="joinBack">처음으로</button>
 </section>
 
 <!-- 메인 -->
 <section id="main" class="hidden">
   <aside id="side">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>내 대본</h2><div class="acct small"></div></div>
+      <p id="libLogin" class="muted" style="margin:0">로그인하면 대본을 저장하고 어느 기기에서든 불러올 수 있어요.</p>
+      <div id="lib" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+        <div class="row"><select id="scriptSel" class="grow"></select><button id="newScript">+ 새 대본</button></div>
+        <div class="row"><input id="scriptTitle" class="grow" placeholder="제목 (예: 수광기 소개)"><button id="saveScript" class="primary">저장</button><button id="delScript" title="삭제">삭제</button></div>
+        <span id="saveState" class="muted" style="font-size:12px"></span>
+      </div>
+    </div>
     <div class="card">
       <h2>대본</h2>
       <textarea id="script" placeholder="여기에 대본을 붙여넣거나 입력하세요."></textarea>
@@ -135,6 +236,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     <div id="mainStage" class="stage"><div class="flip"><div class="mover"><div class="content"></div></div></div><div class="readline"></div></div>
     <div id="mainStatus">서버 연결 중…</div>
     <div id="mainBar"><button id="fsBtn">전체화면</button></div>
+    <div id="miniMap" title="누르면 그 부분으로 이동"></div>
   </div>
 </section>
 
@@ -150,15 +252,18 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   </div>
 </section>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const PREFIX = "tp-sh-test-";   // 테스트 페이지: 실제 페이지와 연결 코드가 겹치지 않게 분리
+  const PREFIX = "tp-sh-test-";
   // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
-  const VERSION = "104";
+  const VERSION = "105";
   const params = new URLSearchParams(location.search);
 
   // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
@@ -183,6 +288,105 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function show(id) {
     for (const s of ["home", "join", "main", "viewer"]) $(s).classList.toggle("hidden", s !== id);
   }
+  // ---------- 계정 (Firebase: 이메일·구글 로그인, 대본 저장, 내 메인 자동 연결) ----------
+  // Firebase 웹 설정값 (공개되어도 되는 값. 데이터는 보안 규칙으로 본인만 읽고 쓰게 막는다)
+  const FIREBASE_CONFIG = null;
+  const ACC = (function () {
+    let auth = null, db = null, user = null, ready = false;
+    const listeners = [];
+    const enabled = !!(FIREBASE_CONFIG && window.firebase);
+    if (enabled) {
+      try {
+        firebase.initializeApp(FIREBASE_CONFIG);
+        auth = firebase.auth(); db = firebase.firestore();
+        auth.languageCode = "ko";
+        auth.onAuthStateChanged((u) => { user = u; ready = true; renderAcct(); listeners.forEach((f) => f(u)); });
+      } catch (e) { console.warn(e); }
+    }
+    const userDoc = () => db.collection("users").doc(user.uid);
+    // 계정 표시(이름·사진·로그인/로그아웃 버튼)를 .acct 자리마다 그린다
+    function renderAcct() {
+      document.querySelectorAll(".acct").forEach((el) => {
+        el.textContent = "";
+        if (!enabled) return;
+        if (user) {
+          if (user.photoURL) { const img = document.createElement("img"); img.src = user.photoURL; img.referrerPolicy = "no-referrer"; el.appendChild(img); }
+          const who = document.createElement("span"); who.className = "who"; who.textContent = user.displayName || user.email; el.appendChild(who);
+          const out = document.createElement("button"); out.textContent = "로그아웃"; out.onclick = () => auth.signOut(); el.appendChild(out);
+        } else {
+          const b = document.createElement("button"); b.className = "primary"; b.textContent = "로그인"; b.onclick = openLogin; el.appendChild(b);
+        }
+      });
+      document.querySelectorAll("[data-mine]").forEach((b) => b.classList.toggle("hidden", !user));
+    }
+    // 로그인 창
+    let signup = false;
+    const msg = (t, ok) => { $("authMsg").textContent = t || ""; $("authMsg").classList.toggle("ok", !!ok); };
+    function setMode(s) {
+      signup = s;
+      $("authTitle").textContent = s ? "회원가입" : "로그인";
+      $("emailBtn").textContent = s ? "가입하기" : "로그인";
+      $("authSwitch").textContent = s ? "이미 계정이 있나요? 로그인" : "계정이 없나요? 회원가입";
+      $("authPw").autocomplete = s ? "new-password" : "current-password";
+      msg("");
+    }
+    function openLogin() { setMode(false); $("authModal").classList.remove("hidden"); }
+    const closeLogin = () => $("authModal").classList.add("hidden");
+    const errText = (e) => ({
+      "auth/invalid-email": "이메일 형식이 올바르지 않습니다.",
+      "auth/missing-password": "비밀번호를 입력하세요.",
+      "auth/weak-password": "비밀번호는 6자 이상이어야 합니다.",
+      "auth/email-already-in-use": "이미 가입된 이메일입니다. 로그인해 주세요.",
+      "auth/invalid-credential": "이메일 또는 비밀번호가 맞지 않습니다.",
+      "auth/wrong-password": "이메일 또는 비밀번호가 맞지 않습니다.",
+      "auth/user-not-found": "가입되지 않은 이메일입니다.",
+      "auth/too-many-requests": "시도가 너무 많습니다. 잠시 후 다시 해 주세요.",
+      "auth/popup-closed-by-user": "로그인 창이 닫혔습니다.",
+      "auth/unauthorized-domain": "이 주소는 로그인이 허용되지 않았습니다.",
+    })[e && e.code] || ("오류: " + ((e && e.message) || e));
+    $("authClose").onclick = closeLogin;
+    $("authModal").addEventListener("click", (e) => { if (e.target === $("authModal")) closeLogin(); });
+    $("authSwitch").onclick = () => setMode(!signup);
+    $("googleBtn").onclick = async () => {
+      if (!enabled) return msg("로그인 준비 중입니다.");
+      try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); closeLogin(); }
+      catch (e) {
+        // 팝업이 막히는 환경(홈 화면 앱 등)은 페이지 이동 방식으로
+        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+        else msg(errText(e));
+      }
+    };
+    async function emailGo() {
+      if (!enabled) return msg("로그인 준비 중입니다.");
+      const em = $("authEmail").value.trim(), pw = $("authPw").value;
+      try {
+        if (signup) await auth.createUserWithEmailAndPassword(em, pw);
+        else await auth.signInWithEmailAndPassword(em, pw);
+        closeLogin();
+      } catch (e) { msg(errText(e)); }
+    }
+    $("emailBtn").onclick = emailGo;
+    $("authPw").addEventListener("keydown", (e) => { if (e.key === "Enter") emailGo(); });
+    $("resetBtn").onclick = async () => {
+      const em = $("authEmail").value.trim();
+      if (!em) return msg("이메일을 먼저 입력하세요.");
+      try { await auth.sendPasswordResetEmail(em); msg("비밀번호 재설정 메일을 보냈습니다.", true); } catch (e) { msg(errText(e)); }
+    };
+    renderAcct();
+    return {
+      enabled,
+      get user() { return user; },
+      onChange(f) { listeners.push(f); if (ready) f(user); },
+      // 로그인 상태가 확인될 때까지 기다림 (최대 ms)
+      whenReady(ms) { return new Promise((r) => { if (!enabled) return r(null); if (ready) return r(user); const t = setTimeout(() => r(null), ms); listeners.push((u) => { clearTimeout(t); r(u); }); }); },
+      // 메인이 켜지면 내 계정에 접속 코드를 적어 둔다 → 같은 계정의 보는 화면이 코드 없이 바로 연결
+      async publishRoom(code) { if (!user) return; try { await userDoc().set({ room: code, roomAt: Date.now() }, { merge: true }); } catch (e) { console.warn(e); } },
+      async myRoom() { if (!user) return null; try { const d = await userDoc().get(); return (d.exists && d.data().room) || null; } catch (e) { return null; } },
+      scripts: () => userDoc().collection("scripts"),
+      ts: () => firebase.firestore.FieldValue.serverTimestamp(),
+    };
+  })();
+
   // 전체화면 (표준 + 사파리 webkit 방식)
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
   const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -323,8 +527,41 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       broadcast(false);
     }
 
+    // 오른쪽 전체 보기: 대본 전체를 작게 보여 주고, 누르면 그 줄로 바로 이동
+    const mini = $("miniMap");
+    let miniCur = -1;
+    function buildMini() {
+      mini.textContent = ""; miniCur = -1;
+      if (!S.text.trim()) return;
+      S.text.split("\n").forEach((line, i) => {
+        const d = document.createElement("div");
+        d.className = "mm"; d.dataset.i = i; d.textContent = line || " ";
+        mini.appendChild(d);
+      });
+    }
+    mini.addEventListener("click", (e) => {
+      const d = e.target.closest(".mm");
+      if (d) moveTo(P.anchorToPx({ i: Number(d.dataset.i), f: 0 }));
+    });
+    mini.addEventListener("wheel", (e) => e.stopPropagation());
+    function updateMini() {
+      const i = S.anchor.i;
+      if (i === miniCur || !mini.children.length) return;
+      mini.children[miniCur]?.classList.remove("cur");
+      const el = mini.children[i];
+      miniCur = i;
+      if (!el) return;
+      el.classList.add("cur");
+      // 지금 줄이 목록 밖으로 나가면 가운데로 스크롤 (마우스를 올려 둔 동안은 사용자가 보는 곳 유지)
+      if (!mini.matches(":hover")) {
+        const top = el.offsetTop - mini.clientHeight / 2 + el.offsetHeight / 2;
+        if (el.offsetTop < mini.scrollTop || el.offsetTop + el.offsetHeight > mini.scrollTop + mini.clientHeight) mini.scrollTop = top;
+      }
+    }
+
     function loop() {
       P.render(curPx());
+      updateMini();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -335,6 +572,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       advance();
       S.text = $("script").value;
       P.setText(S.text);
+      buildMini();
       clearTimeout(textTimer);
       textTimer = setTimeout(() => broadcast(true), 250);
     });
@@ -468,7 +706,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (typeof Peer === "undefined") { $("mainStatus").textContent = "인터넷 연결을 확인하세요 (동기화 모듈을 불러오지 못함)"; return; }
       online = false; updateStatus();
       peer = new Peer(PREFIX + code);
-      peer.on("open", () => { online = true; idTries = 0; store.set("tp-room-code", code); showCode(); updateStatus(); });
+      peer.on("open", () => { online = true; idTries = 0; store.set("tp-room-code", code); showCode(); updateStatus(); ACC.publishRoom(code); });
       peer.on("connection", onConnection);
       peer.on("disconnected", () => { online = false; updateStatus(); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 2000); });
       peer.on("error", (e) => {
@@ -495,6 +733,69 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 
     setFont(6); setSpeed(9);
     P.setText(""); P.setFlip(false, false);
+
+    // ---- 내 대본 (로그인 시): 저장 · 불러오기 · 자동 저장 ----
+    let docs = [], curId = null, dirty = false, saveTimer = null, unsub = null;
+    const ta = $("script"), sel = $("scriptSel"), titleIn = $("scriptTitle");
+    const saveState = (t) => { $("saveState").textContent = t; };
+    function loadText(text) { ta.value = text; ta.dispatchEvent(new Event("input")); dirty = false; }
+    function renderSel() {
+      sel.textContent = "";
+      const o0 = document.createElement("option"); o0.value = ""; o0.textContent = docs.length ? "대본 선택…" : "저장된 대본 없음"; sel.appendChild(o0);
+      for (const d of docs) { const o = document.createElement("option"); o.value = d.id; o.textContent = d.title || "(제목 없음)"; sel.appendChild(o); }
+      sel.value = curId || "";
+    }
+    const autoTitle = () => (ta.value.split("\n").find((l) => l.trim()) || "새 대본").trim().slice(0, 30);
+    async function save() {
+      if (!ACC.user) return;
+      clearTimeout(saveTimer);
+      const data = { title: titleIn.value.trim() || autoTitle(), text: ta.value, updatedAt: ACC.ts() };
+      try {
+        saveState("저장 중…");
+        if (curId) await ACC.scripts().doc(curId).set(data, { merge: true });
+        else { const ref = await ACC.scripts().add(data); curId = ref.id; }
+        titleIn.value = data.title; dirty = false;
+        saveState("저장됨 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+      } catch (e) { saveState("저장 실패: " + (e.code || e.message)); }
+    }
+    // 이미 저장한 대본은 고치면 2초 뒤 자동 저장
+    const markDirty = () => {
+      if (!ACC.user) return;
+      dirty = true; saveState("저장 안 됨");
+      clearTimeout(saveTimer);
+      if (curId) saveTimer = setTimeout(save, 2000);
+    };
+    ta.addEventListener("input", (e) => { if (e.isTrusted) markDirty(); });
+    titleIn.addEventListener("input", markDirty);
+    $("saveScript").onclick = save;
+    $("newScript").onclick = () => {
+      if (dirty && ta.value.trim() && !confirm("저장하지 않은 내용이 있습니다. 새 대본을 시작할까요?")) return;
+      curId = null; titleIn.value = ""; loadText(""); renderSel(); saveState(""); ta.focus();
+    };
+    sel.onchange = () => {
+      const d = docs.find((x) => x.id === sel.value);
+      if (!d) return;
+      if (dirty && ta.value.trim() && !confirm("저장하지 않은 내용이 있습니다. 다른 대본을 열까요?")) { sel.value = curId || ""; return; }
+      curId = d.id; titleIn.value = d.title || ""; loadText(d.text || ""); moveTo(0); saveState("불러옴");
+    };
+    $("delScript").onclick = async () => {
+      if (!curId) return;
+      if (!confirm("'" + (titleIn.value || "이 대본") + "'을(를) 삭제할까요? 되돌릴 수 없습니다.")) return;
+      try { await ACC.scripts().doc(curId).delete(); curId = null; titleIn.value = ""; saveState("삭제됨"); } catch (e) { saveState("삭제 실패"); }
+    };
+    ACC.onChange((u) => {
+      $("lib").classList.toggle("hidden", !u);
+      $("libLogin").classList.toggle("hidden", !!u || !ACC.enabled);
+      if (unsub) { unsub(); unsub = null; }
+      docs = []; curId = null; renderSel();
+      if (!u) return;
+      if (online) ACC.publishRoom(code);
+      unsub = ACC.scripts().orderBy("updatedAt", "desc").onSnapshot((snap) => {
+        docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderSel();
+      }, () => saveState("대본 목록을 불러오지 못했습니다"));
+    });
+    if (!ACC.enabled) $("libLogin").textContent = "로그인 기능 준비 중입니다.";
   }
 
   // ---------- 보는 화면(뷰어) ----------
@@ -558,7 +859,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (clockOff !== null) clockOff += dt * 0.5;   // 시계 차이 추정값을 초당 0.5ms씩 풀어 줘서 시계 드리프트를 따라감
       if (hasState) {
         // 메인이 보낸 "몇 번째 줄의 어디쯤"을 이 화면의 픽셀 위치로 바꾸고, 받은 뒤 흐른 시간만큼 앞으로 예측
-        // [테스트] 이 화면 기준 속도로 따로 움직이지 않고, 메인이 알려준 "줄 단위 진행 속도(lps)"로 예측한다.
+        // 이 화면 기준 속도로 따로 움직이지 않고, 메인이 알려준 "줄 단위 진행 속도(lps)"로 예측한다.
         // 문단 줄바꿈이 메인과 달라도 같은 문장을 같은 타이밍에 지나가므로 앞서 나갔다 끌려오는 톱니 현상이 없다.
         const tNow = performance.now();
         const anchorAt = (t) => st.i + st.f + (st.playing ? (st.lps || 0) * (t - st.recv) / 1000 : 0);
@@ -656,6 +957,13 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     else $("codeInput").focus();
   };
   $("joinBtn").onclick = tryJoin;
+  // 같은 계정으로 로그인한 기기: 코드 없이 내 메인에 바로 연결
+  document.querySelectorAll("[data-mine]").forEach((b) => {
+    b.onclick = async () => {
+      const r = await ACC.myRoom();
+      if (r) startViewer(r); else alert("켜져 있는 메인 화면을 찾지 못했습니다. 노트북에서 같은 계정으로 로그인해 메인을 열어 주세요.");
+    };
+  });
   $("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryJoin(); });
 
   const room = (params.get("room") || "").replace(/\D/g, "");
@@ -663,8 +971,16 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   else if (room.length === 6) startViewer(room);
   else if (params.get("mode") === "viewer") {
     // 홈 화면 아이콘으로 열었으면 마지막 코드로 바로 접속
-    const last = (store.get("tp-last-room") || "").replace(/\D/g, "");
-    if (standalone() && last.length === 6) startViewer(last); else showJoin();
+    // 로그인되어 있으면 내 계정의 메인으로 바로 접속
+    showJoin();
+    ACC.whenReady(3000).then(async (u) => {
+      const mine = u && (await ACC.myRoom());
+      const last = (store.get("tp-last-room") || "").replace(/\D/g, "");
+      if (!$("join").classList.contains("hidden")) {
+        if (mine) startViewer(mine);
+        else if (standalone() && last.length === 6) startViewer(last);
+      }
+    });
   }
   else show("home");
 })();
