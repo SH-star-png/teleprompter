@@ -158,7 +158,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tp-sh-test-";   // 테스트 페이지: 실제 페이지와 연결 코드가 겹치지 않게 분리
   // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
-  const VERSION = "102";
+  const VERSION = "103";
   const params = new URLSearchParams(location.search);
 
   // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
@@ -501,7 +501,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     const devName = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "태블릿" : /Mobile|Android|iPhone/i.test(ua) ? "휴대폰" : "PC";
 
     let st = { i: 0, f: 0, speed: 0, font: 6, playing: false, recv: performance.now() };
-    let disp = 0, hasState = false, lastTs = null, lastJump = null, snapNext = false, prevTarget = null, prevSt = null, clockOff = null;
+    let disp = 0, hasState = false, lastTs = null, lastJump = null, snapNext = false, clockOff = null;
     let peer = null, conn = null, retryTimer = null, fadeTimer = null;
 
     function status(msg, fade) {
@@ -553,17 +553,19 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
         // 메인이 보낸 "몇 번째 줄의 어디쯤"을 이 화면의 픽셀 위치로 바꾸고, 받은 뒤 흐른 시간만큼 앞으로 예측
         // [테스트] 이 화면 기준 속도로 따로 움직이지 않고, 메인이 알려준 "줄 단위 진행 속도(lps)"로 예측한다.
         // 문단 줄바꿈이 메인과 달라도 같은 문장을 같은 타이밍에 지나가므로 앞서 나갔다 끌려오는 톱니 현상이 없다.
-        const a = st.i + st.f + (st.playing ? (st.lps || 0) * (performance.now() - st.recv) / 1000 : 0);
-        const ai = Math.floor(a);
-        const target = P.anchorToPx({ i: ai, f: a - ai });
+        const tNow = performance.now();
+        const anchorAt = (t) => st.i + st.f + (st.playing ? (st.lps || 0) * (t - st.recv) / 1000 : 0);
+        const toPx = (a) => { const ai = Math.floor(a); return P.anchorToPx({ i: ai, f: a - ai }); };
+        const target = toPx(anchorAt(tNow));
+        // 이번 프레임에 움직여야 할 양: 같은 기준(st)으로 지금과 직전 프레임 시점의 위치 차이
+        const step = toPx(anchorAt(tNow)) - toPx(anchorAt(tNow - dt * 1000));
         const prevDisp = disp;
         if (snapNext || Math.abs(target - disp) > P.lineH(st.font) * 2) { disp = target; snapNext = false; }  // 직접 이동·큰 차이는 즉시
         else {
-          if (prevSt === st && prevTarget !== null) disp += target - prevTarget;  // 예측된 움직임을 그대로 따라감
-          disp += (target - disp) * Math.min(1, dt * 3);                         // 새 위치를 받을 때 생기는 작은 차이는 부드럽게 흡수
-          if (st.playing && disp < prevDisp) disp = prevDisp;                     // 재생 중에는 절대 뒤로 가지 않음
+          disp += step;                                       // 예측된 움직임을 매 프레임 그대로 따라감 (새 위치를 받은 프레임 포함)
+          disp += (target - disp) * Math.min(1, dt * 3);      // 새 위치를 받을 때 생기는 작은 차이는 부드럽게 흡수
+          if (st.playing && disp < prevDisp) disp = prevDisp; // 재생 중에는 절대 뒤로 가지 않음
         }
-        prevTarget = target; prevSt = st;
         disp = clamp(disp, 0, P.contentH());
       }
       P.render(disp);
