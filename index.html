@@ -100,7 +100,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       </div>
       <div class="row"><span class="muted">속도</span><button id="slower" class="grow">◀ 느리게</button><span id="speedVal" class="val" style="min-width:64px;font-size:18px;font-weight:600">9 / 30</span><button id="faster" class="grow">빠르게 ▶</button></div>
       <div class="row"><span class="muted">글자</span><button id="smaller">A-</button><input id="font" type="range" min="2" max="16" step="0.5" value="6"><button id="bigger">A+</button><span id="fontVal" class="val">6</span></div>
-      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · 미리보기에서 휠로 위치 이동</p>
+      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · ↑ ↓ 대본 한 줄씩 이동 · 미리보기에서 휠로 위치 이동</p>
     </div>
     <div class="card">
       <h2>보는 화면 연결</h2>
@@ -248,6 +248,16 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (e.code === "Space") { e.preventDefault(); setPlaying(!S.playing); }
       else if (e.code === "ArrowRight") { e.preventDefault(); setSpeed(S.speed + 1); }
       else if (e.code === "ArrowLeft") { e.preventDefault(); setSpeed(S.speed - 1); }
+      else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+        // ↑ 앞부분으로, ↓ 뒷부분으로 한 줄씩 이동 (꾹 누르면 계속 이동)
+        e.preventDefault();
+        const H = P.contentH();
+        if (H > 0) {
+          const lineH = (S.font / 100) * P.width() * 1.5;
+          S.frac = clamp(S.frac + (e.code === "ArrowDown" ? 1 : -1) * lineH / H, 0, 1);
+          broadcast(false);
+        }
+      }
     });
 
     // 보는 화면 목록 (기기별 반전은 그 기기에만 적용)
