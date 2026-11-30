@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>대본 프롬프터</title>
+<!-- 홈 화면에 추가하면 주소창 없이 전체화면으로 실행 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="프롬프터">
+<meta name="theme-color" content="#000000">
 <!-- 모든 기기가 같은 글꼴을 써야 줄바꿈이 같아진다 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,6 +76,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 #viewStage{position:absolute;inset:0}
 #vStatus{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;font-size:13px;background:rgba(30,30,30,.8);padding:6px 10px;border-radius:8px;transition:opacity .4s;pointer-events:none}
 #vStatus.faded{opacity:0}
+#vHint{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(59,130,246,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;pointer-events:none;white-space:nowrap}
 #vBar{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(20,20,22,.9);padding:8px;border-radius:14px}
 </style>
 </head>
@@ -133,6 +141,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
 <section id="viewer" class="hidden">
   <div id="viewStage" class="stage"><div class="flip"><div class="mover"><div class="content">메인 화면에 연결하는 중…</div></div></div><div class="readline"></div></div>
   <div id="vStatus">연결 중…</div>
+  <div id="vHint" class="hidden">화면을 터치하면 전체화면</div>
   <div id="vBar" class="hidden">
     <button id="vFs">전체화면</button>
     <button id="vLeave">나가기</button>
@@ -147,7 +156,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tp-sh-";
   // 페이지 버전: 배포할 때마다 올린다. 메인과 보는 화면의 버전이 다르면 위치 계산 방식이 달라 어긋날 수 있다.
-  const VERSION = "8";
+  const VERSION = "9";
   const params = new URLSearchParams(location.search);
 
   // 브라우저가 예전 페이지를 저장해 두고 있으면(최대 10분) 최신 버전을 받아 자동 새로고침
@@ -172,6 +181,26 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function show(id) {
     for (const s of ["home", "join", "main", "viewer"]) $(s).classList.toggle("hidden", s !== id);
   }
+  // 전체화면 (표준 + 사파리 webkit 방식)
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  function enterFullscreen(el) {
+    el = el || document.documentElement;
+    try {
+      if (el.requestFullscreen) return el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch (e) {}
+  }
+  function exitFullscreen() {
+    try {
+      if (document.exitFullscreen) return document.exitFullscreen().catch(() => {});
+      if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch (e) {}
+  }
+  function toggleFullscreen(el) { if (fsElement()) exitFullscreen(); else enterFullscreen(el); }
+  // 홈 화면 앱으로 실행 중이면 이미 전체화면
+  const standalone = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone === true;
+
   function newCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
@@ -333,11 +362,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     $("font").oninput = () => setFont(Number($("font").value));
     $("smaller").onclick = () => setFont(S.font - 0.5);
     $("bigger").onclick = () => setFont(S.font + 0.5);
-    $("fsBtn").onclick = () => {
-      const el = $("stageWrap");
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    };
+    $("fsBtn").onclick = () => toggleFullscreen($("stageWrap"));
     $("mainStage").addEventListener("wheel", (e) => {
       e.preventDefault();
       moveTo(curPx() + e.deltaY);
@@ -557,18 +582,22 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       retry();
     });
 
-    // 화면 탭: 전체화면 / 나가기 버튼 표시
+    // 전체화면이 아니면 안내 표시, 첫 터치에 바로 전체화면
+    const updateHint = () => $("vHint").classList.toggle("hidden", !!fsElement() || standalone() || !fsSupported());
+    document.addEventListener("fullscreenchange", updateHint);
+    document.addEventListener("webkitfullscreenchange", updateHint);
+    updateHint();
+
+    // 화면 탭: (전체화면이 아니면) 전체화면, 이미 전체화면이면 나가기 버튼 표시
     let barTimer = null;
     $("viewStage").addEventListener("click", () => {
+      if (!fsElement() && !standalone() && fsSupported()) { enterFullscreen(); return; }
       const bar = $("vBar");
       bar.classList.toggle("hidden");
       clearTimeout(barTimer);
       if (!bar.classList.contains("hidden")) barTimer = setTimeout(() => bar.classList.add("hidden"), 4000);
     });
-    $("vFs").onclick = () => {
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    };
+    $("vFs").onclick = () => toggleFullscreen();
     $("vLeave").onclick = () => {
       try { peer.destroy(); } catch (e) {}
       location.href = location.pathname + "?mode=viewer";
@@ -596,7 +625,11 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   const room = (params.get("room") || "").replace(/\D/g, "");
   if (params.get("mode") === "main") startMain();
   else if (room.length === 6) startViewer(room);
-  else if (params.get("mode") === "viewer") showJoin();
+  else if (params.get("mode") === "viewer") {
+    // 홈 화면 아이콘으로 열었으면 마지막 코드로 바로 접속
+    const last = (store.get("tp-last-room") || "").replace(/\D/g, "");
+    if (standalone() && last.length === 6) startViewer(last); else showJoin();
+  }
   else show("home");
 })();
 </script>

@@ -1,0 +1,10 @@
+{
+  "name": "대본 프롬프터",
+  "short_name": "프롬프터",
+  "start_url": "./?mode=viewer",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}
