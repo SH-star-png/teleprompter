@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>대본 프롬프터</title>
+<style>
+:root{--bg:#000;--fg:#fff;--panel:#1c1c1e;--accent:#3b82f6;--muted:#8e8e93}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,textarea,input{font:inherit}
+button{background:var(--panel);color:var(--fg);border:0;border-radius:12px;padding:14px 16px;font-size:16px;min-height:48px;min-width:48px;touch-action:manipulation}
+button:active{opacity:.7}
+button.on{background:var(--accent)}
+button.primary{background:var(--accent);font-weight:600}
+.hidden{display:none!important}
+
+/* 입력 화면 */
+#editor{height:100%;display:flex;flex-direction:column;padding:16px;gap:12px;padding-top:max(16px,env(safe-area-inset-top))}
+#editor h1{font-size:20px;margin:0;font-weight:600}
+#script{flex:1;width:100%;resize:none;border-radius:12px;border:1px solid #333;background:#111;color:var(--fg);padding:14px;font-size:17px;line-height:1.6;-webkit-user-select:text;user-select:text}
+#editor .row{display:flex;gap:10px}
+#editor .row button{flex:1}
+
+/* 프롬프터 화면 */
+#prompter{position:fixed;inset:0;background:var(--bg)}
+#viewport{position:absolute;inset:0;overflow:hidden}
+#text{position:absolute;left:0;right:0;top:0;padding:50vh 6vw;white-space:pre-wrap;word-break:keep-all;line-height:1.5;text-align:center;will-change:transform}
+#controls{position:absolute;left:0;right:0;bottom:0;background:rgba(20,20,22,.92);padding:12px 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;transition:opacity .2s}
+#controls.faded{opacity:0;pointer-events:none}
+#controls .group{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#controls .label{color:var(--muted);font-size:14px;min-width:44px}
+#controls .grow{flex:1;display:flex;gap:8px;align-items:center}
+input[type=range]{flex:1;height:36px;accent-color:var(--accent)}
+#sizeVal,#speedVal{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+#hint{position:absolute;top:env(safe-area-inset-top);left:0;right:0;text-align:center;color:var(--muted);font-size:13px;pointer-events:none;padding-top:8px}
+</style>
+</head>
+<body>
+
+<section id="editor">
+  <h1>대본 입력</h1>
+  <textarea id="script" placeholder="여기에 대본을 붙여넣거나 입력하세요."></textarea>
+  <div class="row">
+    <button id="clearBtn">지우기</button>
+    <button id="startBtn" class="primary">프롬프터 시작</button>
+  </div>
+</section>
+
+<section id="prompter" class="hidden">
+  <div id="viewport"><div id="text"></div></div>
+  <div id="hint">화면을 탭하면 조작 패널이 숨겨집니다</div>
+  <div id="controls">
+    <div class="group">
+      <span class="label">글자</span>
+      <div class="grow">
+        <button id="smaller">A-</button>
+        <input id="size" type="range" min="16" max="120" value="48">
+        <button id="bigger">A+</button>
+        <span id="sizeVal">48</span>
+      </div>
+    </div>
+    <div class="group">
+      <span class="label">속도</span>
+      <div class="grow">
+        <input id="speed" type="range" min="0" max="10" step="0.5" value="2">
+        <span id="speedVal">2</span>
+      </div>
+    </div>
+    <div class="group">
+      <button id="flipH">좌우 반전</button>
+      <button id="flipV">상하 반전</button>
+      <button id="toTop">처음으로</button>
+      <button id="playBtn" class="primary">재생</button>
+      <button id="backBtn">편집</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const editor = $("editor"), prompter = $("prompter");
+  const script = $("script"), text = $("text"), viewport = $("viewport");
+  const controls = $("controls");
+  const sizeInput = $("size"), sizeVal = $("sizeVal");
+  const speedInput = $("speed"), speedVal = $("speedVal");
+  const playBtn = $("playBtn"), flipH = $("flipH"), flipV = $("flipV");
+
+  // 기본 반전 설정: URL ?flip=h(좌우), ?flip=v(상하), ?flip=hv(둘 다)
+  // 웹은 파라미터 없이 정상 방향, 안드로이드 앱은 ?flip=h로 열어 프롬프터 유리용 좌우 반전
+  const flipParam = new URLSearchParams(location.search).get("flip") || "";
+  let playing = false, flipHor = flipParam.includes("h"), flipVert = flipParam.includes("v");
+  let pos = 0;            // 스크롤 위치(px), 소수점 누적용
+  let lastTs = null;
+  let fadeTimer = null;
+
+  // 텍스트 변환: 뒤집기는 transform으로 처리
+  function applyFlip() {
+    const sx = flipHor ? -1 : 1, sy = flipVert ? -1 : 1;
+    text.style.transform = `translateY(${-pos}px) scale(${sx}, ${sy})`;
+    flipH.classList.toggle("on", flipHor);
+    flipV.classList.toggle("on", flipVert);
+  }
+  function render() {
+    text.style.transform = `translateY(${-pos}px) scale(${flipHor ? -1 : 1}, ${flipVert ? -1 : 1})`;
+  }
+  function setSize(v) {
+    v = Math.max(16, Math.min(120, Math.round(v)));
+    sizeInput.value = v;
+    sizeVal.textContent = v;
+    text.style.fontSize = v + "px";
+  }
+  function setSpeed(v) {
+    speedInput.value = v;
+    speedVal.textContent = v;
+  }
+  function setPlaying(p) {
+    playing = p;
+    playBtn.textContent = p ? "일시정지" : "재생";
+    playBtn.classList.toggle("on", p);
+    lastTs = null;
+    if (p) requestAnimationFrame(tick);
+  }
+  function tick(ts) {
+    if (!playing) return;
+    if (lastTs !== null) {
+      const dt = (ts - lastTs) / 1000;
+      // 속도 0~10: 초당 픽셀 = speed * 20
+      pos += Number(speedInput.value) * 20 * dt;
+      const max = Math.max(0, text.scrollHeight - window.innerHeight * 0.5);
+      if (pos >= max) { pos = max; setPlaying(false); }
+      render();
+    }
+    lastTs = ts;
+    if (playing) requestAnimationFrame(tick);
+  }
+
+  function showControls() {
+    controls.classList.remove("faded");
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => {
+      if (playing) controls.classList.add("faded");
+    }, 2500);
+  }
+
+  // 이벤트
+  $("startBtn").onclick = () => {
+    text.textContent = script.value || "(대본이 비어 있습니다)";
+    pos = 0;
+    editor.classList.add("hidden");
+    prompter.classList.remove("hidden");
+    applyFlip();
+    render();
+    showControls();
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  };
+  $("backBtn").onclick = () => {
+    setPlaying(false);
+    prompter.classList.add("hidden");
+    editor.classList.remove("hidden");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+  $("clearBtn").onclick = () => { script.value = ""; script.focus(); };
+
+  sizeInput.oninput = () => setSize(sizeInput.value);
+  $("smaller").onclick = () => setSize(Number(sizeInput.value) - 4);
+  $("bigger").onclick = () => setSize(Number(sizeInput.value) + 4);
+  speedInput.oninput = () => setSpeed(speedInput.value);
+
+  flipH.onclick = () => { flipHor = !flipHor; applyFlip(); };
+  flipV.onclick = () => { flipVert = !flipVert; applyFlip(); };
+  $("toTop").onclick = () => { pos = 0; render(); };
+  playBtn.onclick = () => setPlaying(!playing);
+
+  // 화면 탭: 패널 표시/숨김 (버튼 클릭은 제외)
+  viewport.addEventListener("click", () => {
+    if (controls.classList.contains("faded")) showControls();
+    else { controls.classList.add("faded"); clearTimeout(fadeTimer); }
+  });
+  controls.addEventListener("pointerdown", showControls);
+
+  // 초기값
+  setSize(48);
+  setSpeed(2);
+  applyFlip();
+})();
+</script>
+</body>
+</html>
