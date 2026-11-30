@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>대본 프롬프터</title>
+<!-- 모든 기기가 같은 글꼴을 써야 줄바꿈이 같아진다 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#000;--fg:#fff;--panel:#1c1c1e;--panel2:#2c2c2e;--line:#3a3a3c;--accent:#3b82f6;--muted:#8e8e93;--ok:#22c55e;--warn:#f59e0b}
 *{box-sizing:border-box}
@@ -27,7 +31,9 @@ button.primary{background:var(--accent);font-weight:600}
 .stage{position:relative;overflow:hidden;background:#000;container-type:size;--font:6}
 .stage .flip{position:absolute;inset:0;transition:transform .25s}
 .stage .mover{position:absolute;left:0;right:0;top:0;will-change:transform}
-.stage .content{padding:0 6cqw;font-size:calc(var(--font) * 1cqw);line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;text-align:center}
+.stage .content{padding:0 6cqw;font-family:"Noto Sans KR",system-ui,sans-serif;font-size:calc(var(--font) * 1cqw);line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;text-align:center}
+#mainStage .ln{cursor:pointer;border-radius:6px}
+#mainStage .ln:hover{background:rgba(59,130,246,.18)}
 .stage .readline{position:absolute;left:0;right:0;top:50%;height:0;border-top:1px dashed rgba(255,255,255,.18);pointer-events:none}
 
 /* 메인(컨트롤) */
@@ -100,7 +106,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       </div>
       <div class="row"><span class="muted">속도</span><button id="slower" class="grow">◀ 느리게</button><span id="speedVal" class="val" style="min-width:64px;font-size:18px;font-weight:600">9 / 30</span><button id="faster" class="grow">빠르게 ▶</button></div>
       <div class="row"><span class="muted">글자</span><button id="smaller">A-</button><input id="font" type="range" min="2" max="16" step="0.5" value="6"><button id="bigger">A+</button><span id="fontVal" class="val">6</span></div>
-      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · ↑ ↓ 대본 한 줄씩 이동 · 미리보기에서 휠로 위치 이동</p>
+      <p class="muted" style="margin:0">단축키: 스페이스 재생/정지 · ← → 속도 (30단계) · ↑ ↓ 대본 한 줄씩 이동 · 미리보기에서 휠로 위치 이동 · 미리보기 문장 클릭 → 대본 입력칸 그 줄로 이동</p>
     </div>
     <div class="card">
       <h2>보는 화면 연결</h2>
@@ -152,20 +158,48 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
   // ---------- 프롬프터 렌더러 ----------
+  // 위치는 "몇 번째 줄(i)의 어디쯤(f: 0~1)"으로 표현한다.
+  // 기기마다 글꼴·줄바꿈이 조금 달라도 같은 문장을 가리키게 하기 위함.
   function makePrompter(stage) {
     const flip = stage.querySelector(".flip");
     const mover = stage.querySelector(".mover");
     const content = stage.querySelector(".content");
+    let lines = [];
+    function setText(t) {
+      content.textContent = "";
+      lines = String(t).split("\n").map((line, i) => {
+        const d = document.createElement("div");
+        d.className = "ln"; d.dataset.i = i;
+        d.textContent = line || " ";   // 빈 줄도 한 줄 높이 유지
+        content.appendChild(d);
+        return d;
+      });
+    }
+    function pxToAnchor(px) {
+      if (!lines.length) return { i: 0, f: 0 };
+      let lo = 0, hi = lines.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (lines[mid].offsetTop <= px) lo = mid; else hi = mid - 1;
+      }
+      const el = lines[lo], h = el.offsetHeight || 1;
+      return { i: lo, f: clamp((px - el.offsetTop) / h, 0, 1) };
+    }
+    function anchorToPx(a) {
+      if (!lines.length) return 0;
+      const el = lines[clamp(a.i | 0, 0, lines.length - 1)];
+      return el.offsetTop + clamp(a.f || 0, 0, 1) * el.offsetHeight;
+    }
     return {
-      setText(t) { content.textContent = t; },
+      setText, pxToAnchor, anchorToPx,
       setFont(v) { stage.style.setProperty("--font", v); },
       setFlip(h, v) { flip.style.transform = `scale(${h ? -1 : 1}, ${v ? -1 : 1})`; },
-      render(frac) {
-        const ty = stage.clientHeight * 0.5 - frac * content.offsetHeight;
-        mover.style.transform = `translateY(${ty}px)`;
-      },
+      render(px) { mover.style.transform = `translateY(${stage.clientHeight * 0.5 - px}px)`; },
       width() { return stage.clientWidth; },
       contentH() { return content.offsetHeight; },
+      // 속도 단계 → 이 화면 기준 초당 픽셀 (화면 폭에 비례하므로 모든 화면이 같은 비율로 움직임)
+      pxPerSec(speed) { return speed * (0.01 / 3) * stage.clientWidth; },
+      lineH(font) { return (font / 100) * stage.clientWidth * 1.5; },
     };
   }
 
@@ -173,47 +207,64 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
   function startMain() {
     show("main");
     const P = makePrompter($("mainStage"));
-    const S = { text: "", font: 6, speed: 9, playing: false, frac: 0 };
+    const S = { text: "", font: 6, speed: 9, playing: false, anchor: { i: 0, f: 0 }, t: performance.now() };
     const viewers = new Map(); // peerId -> {conn, deviceId, name, h, v}
     let prefs = {};
     try { prefs = JSON.parse(store.get("tp-viewer-prefs") || "{}") || {}; } catch (e) { prefs = {}; }
     const savePrefs = () => store.set("tp-viewer-prefs", JSON.stringify(prefs));
 
-    // 속도: 0~30단계 → 1단계당 초당 화면 폭의 1/300만큼 이동. 비율로 환산해 모든 화면이 같은 속도로 움직인다.
+    // 속도: 0~30단계. 1단계당 초당 화면 폭의 1/300만큼 이동.
     const SPEED_MAX = 30;
-    const rate = () => { const H = P.contentH(); return H > 0 ? (S.speed * (0.01 / 3) * P.width()) / H : 0; };
-    const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, frac: S.frac, rate: S.playing ? rate() : 0 });
+
+    // 진행은 실제 시간 기준: 메인 창이 뒤로 가서 화면 갱신이 멈춰도 위치는 계속 흐른다.
+    function advance() {
+      const now = performance.now();
+      if (S.playing) {
+        const px = P.anchorToPx(S.anchor) + P.pxPerSec(S.speed) * (now - S.t) / 1000;
+        if (px >= P.contentH()) {
+          S.anchor = P.pxToAnchor(P.contentH()); S.t = now;
+          S.playing = false; playUI(); broadcast(false);
+          return;
+        }
+        S.anchor = P.pxToAnchor(px);
+      }
+      S.t = now;
+    }
+    function curPx() { advance(); return P.anchorToPx(S.anchor); }
+    function moveTo(px) { advance(); S.anchor = P.pxToAnchor(clamp(px, 0, P.contentH())); S.t = performance.now(); broadcast(false); }
+
+    const snapshot = (withText) => ({ type: "state", text: withText ? S.text : undefined, font: S.font, playing: S.playing, speed: S.speed, i: S.anchor.i, f: S.anchor.f });
     function broadcast(withText) {
       const m = snapshot(withText);
       for (const v of viewers.values()) if (v.conn.open) v.conn.send(m);
     }
-    setInterval(() => broadcast(false), 200);
+    setInterval(() => { advance(); broadcast(false); }, 200);
 
+    function playUI() {
+      $("playBtn").textContent = S.playing ? "일시정지" : "재생";
+      $("playBtn").classList.toggle("on", S.playing);
+    }
     function setPlaying(p) {
+      advance();
       S.playing = p;
-      $("playBtn").textContent = p ? "일시정지" : "재생";
-      $("playBtn").classList.toggle("on", p);
+      playUI();
       broadcast(false);
     }
     function setFont(v) {
+      advance();
       S.font = clamp(Math.round(v * 2) / 2, 2, 16);
       $("font").value = S.font; $("fontVal").textContent = S.font;
       P.setFont(S.font); broadcast(false);
     }
     function setSpeed(v) {
+      advance();
       S.speed = clamp(Math.round(Number(v)), 0, SPEED_MAX);
       $("speedVal").textContent = S.speed + " / " + SPEED_MAX;
       broadcast(false);
     }
 
-    let last = null;
-    function loop(ts) {
-      if (last !== null && S.playing) {
-        S.frac += rate() * (ts - last) / 1000;
-        if (S.frac >= 1) { S.frac = 1; setPlaying(false); }
-      }
-      last = ts;
-      P.render(S.frac);
+    function loop() {
+      P.render(curPx());
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -221,13 +272,43 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     // 대본 입력
     let textTimer = null;
     $("script").addEventListener("input", () => {
+      advance();
       S.text = $("script").value;
       P.setText(S.text);
       clearTimeout(textTimer);
       textTimer = setTimeout(() => broadcast(true), 250);
     });
+
+    // 미리보기에서 문장을 클릭하면 대본 입력칸의 그 줄로 이동(그 줄 선택)
+    $("mainStage").addEventListener("click", (e) => {
+      let node = null, off = 0;
+      if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+        if (r) { node = r.startContainer; off = r.startOffset; }
+      } else if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+        if (p) { node = p.offsetNode; off = p.offset; }
+      }
+      const ln = (node && (node.nodeType === 3 ? node.parentElement : node))?.closest?.(".ln") || e.target.closest(".ln");
+      if (!ln) return;
+      const i = Number(ln.dataset.i);
+      const src = S.text.split("\n");
+      let start = 0;
+      for (let k = 0; k < i; k++) start += src[k].length + 1;
+      const end = start + (src[i] || "").length;
+      const ta = $("script");
+      // 해당 줄이 입력칸 가운데쯤 오도록 스크롤 위치 계산
+      const full = ta.value;
+      ta.value = full.slice(0, start);
+      const h = ta.scrollHeight;
+      ta.value = full;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(start, end);
+      ta.scrollTop = Math.max(0, h - ta.clientHeight / 2);
+      if (window.innerWidth <= 860) ta.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
     $("playBtn").onclick = () => setPlaying(!S.playing);
-    $("topBtn").onclick = () => { S.frac = 0; broadcast(false); };
+    $("topBtn").onclick = () => moveTo(0);
     $("slower").onclick = () => setSpeed(S.speed - 1);
     $("faster").onclick = () => setSpeed(S.speed + 1);
     $("font").oninput = () => setFont(Number($("font").value));
@@ -240,8 +321,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     };
     $("mainStage").addEventListener("wheel", (e) => {
       e.preventDefault();
-      const H = P.contentH();
-      if (H > 0) { S.frac = clamp(S.frac + e.deltaY / H, 0, 1); broadcast(false); }
+      moveTo(curPx() + e.deltaY);
     }, { passive: false });
     document.addEventListener("keydown", (e) => {
       if (e.target === $("script")) return;
@@ -251,12 +331,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
         // ↑ 앞부분으로, ↓ 뒷부분으로 한 줄씩 이동 (꾹 누르면 계속 이동)
         e.preventDefault();
-        const H = P.contentH();
-        if (H > 0) {
-          const lineH = (S.font / 100) * P.width() * 1.5;
-          S.frac = clamp(S.frac + (e.code === "ArrowDown" ? 1 : -1) * lineH / H, 0, 1);
-          broadcast(false);
-        }
+        moveTo(curPx() + (e.code === "ArrowDown" ? 1 : -1) * P.lineH(S.font));
       }
     });
 
@@ -374,7 +449,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
     const ua = navigator.userAgent;
     const devName = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "태블릿" : /Mobile|Android|iPhone/i.test(ua) ? "휴대폰" : "PC";
 
-    let st = { frac: 0, rate: 0, playing: false, recv: performance.now() };
+    let st = { i: 0, f: 0, speed: 0, font: 6, playing: false, recv: performance.now() };
     let disp = 0, hasState = false, lastTs = null;
     let peer = null, conn = null, retryTimer = null, fadeTimer = null;
 
@@ -395,8 +470,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       if (m.type === "state") {
         if (typeof m.text === "string") P.setText(m.text || "(메인에서 대본을 입력하세요)");
         P.setFont(m.font);
-        st = { frac: m.frac, rate: m.rate, playing: m.playing, recv: performance.now() };
-        if (!hasState) { disp = m.frac; hasState = true; }
+        st = { i: m.i, f: m.f, speed: m.speed, font: m.font, playing: m.playing, recv: performance.now() };
+        if (!hasState) { disp = P.anchorToPx(st); hasState = true; }
       } else if (m.type === "flip") {
         P.setFlip(m.h, m.v);
         status((m.name || "연결됨") + (m.h ? " · 좌우 반전" : "") + (m.v ? " · 상하 반전" : ""), true);
@@ -406,12 +481,14 @@ input[type=range]{flex:1;accent-color:var(--accent);height:32px}
       const dt = lastTs === null ? 0 : (ts - lastTs) / 1000;
       lastTs = ts;
       if (hasState) {
-        const target = st.frac + (st.playing ? st.rate * (performance.now() - st.recv) / 1000 : 0);
-        if (st.playing) disp += st.rate * dt;
+        // 메인이 보낸 "몇 번째 줄의 어디쯤"을 이 화면의 픽셀 위치로 바꾸고, 받은 뒤 흐른 시간만큼 앞으로 예측
+        const v = st.playing ? P.pxPerSec(st.speed) : 0;
+        const target = P.anchorToPx(st) + v * (performance.now() - st.recv) / 1000;
+        disp += v * dt;
         const err = target - disp;
-        if (Math.abs(err) > 0.03) disp = target;       // 크게 어긋나면 바로 맞춤 (처음으로, 휠 이동 등)
-        else disp += err * Math.min(1, dt * 4);         // 작은 오차는 서서히 보정
-        disp = clamp(disp, 0, 1);
+        if (Math.abs(err) > P.lineH(st.font) * 1.5) disp = target;  // 크게 어긋나면 바로 맞춤 (처음으로, 키 이동 등)
+        else disp += err * Math.min(1, dt * 4);                      // 작은 오차는 서서히 보정
+        disp = clamp(disp, 0, P.contentH());
       }
       P.render(disp);
       requestAnimationFrame(loop);
